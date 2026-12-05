@@ -1,0 +1,3638 @@
+From 2271dfc2b6d21089ab5b39806072d31ea1ea945a Mon Sep 17 00:00:00 2001
+From: Tim Kmecl <tim.kmecl.tk@gmail.com>
+Date: Sat, 5 Dec 2026 10:56:04 +0100
+Subject: [PATCH] =?UTF-8?q?Isotropic=20two-leg=20ladder=20(J=E2=8A=A5=20?=
+ =?UTF-8?q?=3D=201):=20certified=20gap=20>=200.1435=20for=20even=20L=20?=
+ =?UTF-8?q?=E2=89=A5=2032,=20with=20a=20Lean=20record?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Model directory code/models/heisenberg_ladder_isotropic (certify.jl, check.jl: fast ~20 s,
+--full ~5 min). Seed (n0, beta0) = (32, 99/5) in the form of the Lean LiftedSeed: a trace table
+of the twisted ladders H_n(R), n = 4, 6, 8, R = 1, R_z(pi), R_z(2 pi/3) at b0 = 11
+(R = 1 by the existing ladder model and verified_ring_spectrum; the twists by a uniform-gauge
+block builder and verified_eigen), and a trial bound E0(64)/64 < -1.15607 from a chi = 32 MPS
+(Arb). Seed defects eps_s = 0.01129392, eps_t = 0.02109618; certified_gap_bound gives
+gap > 0.143552016. --full also checks the exact moment identities on every spectrum, the table
+against Lean's twisted ladders built entry by entry at n = 4, 6, and the trial formula against
+the literal MPS vector at L = 4, 6.
+
+Lean (code/lean/CertifiedGaps/Models/HeisenbergLadder{Magic,Sectors,Twisted,Seed,Gap}.lean):
+the physical ladder in a real magic basis is an RPRing with an A4 sector scheme; the twisted
+physical ladders are the sign- and cycle-twisted magic rings; HeisenbergLadder.Magic.gap_of_inputs
+derives GapGT (physicalSpectrum 1 L) (log 17.15473 / (99/5)) for even L >= 32 from the trace
+table and the trial eigenvalue only (standard axioms). Leaderboard record
+Leaderboard.Records.HeisenbergLadder.Jperp_1 (Record.Seeded, r = 17.15473, beta = 99/5, L0 = 32),
+row ladder-Jperp-1 in records.yml, root README table, and the regenerated validator fixture.
+
+Paper: T. Kmecl, A uniform spectral gap for the isotropic two-leg spin-1/2 Heisenberg ladder (2026),
+https://github.com/timkmecl/ladder-gap
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01DVNBHque1ojNjGRF4p8pCF
+---
+ README.md                                     |   1 +
+ .../Leaderboard/Chains/HeisenbergLadder.lean  |  14 +
+ .../Leaderboard/Records/HeisenbergLadder.lean |   8 +
+ code/lean/CertifiedGaps.lean                  |   5 +
+ .../Models/HeisenbergLadderGap.lean           |  65 ++++
+ .../Models/HeisenbergLadderMagic.lean         | 203 ++++++++++
+ .../Models/HeisenbergLadderSectors.lean       | 196 ++++++++++
+ .../Models/HeisenbergLadderSeed.lean          | 222 +++++++++++
+ .../Models/HeisenbergLadderTwisted.lean       | 362 ++++++++++++++++++
+ .../heisenberg_ladder_isotropic/README.md     |  93 +++++
+ .../heisenberg_ladder_isotropic/certify.jl    |   7 +
+ .../heisenberg_ladder_isotropic/check.jl      |  16 +
+ .../heisenberg_ladder_isotropic/results       |   1 +
+ .../src/IsotropicLadder.jl                    | 350 +++++++++++++++++
+ .../src/LiftedSeedData.jl                     | 127 ++++++
+ .../src/TrialEnergy.jl                        | 109 ++++++
+ .../src/TwistedLadder.jl                      | 201 ++++++++++
+ .../test/lean_records.fixture.json            |  17 +
+ .../certificate_J1.json                       | 239 ++++++++++++
+ .../heisenberg_ladder_isotropic/mps_A.f64     | Bin 0 -> 32768 bytes
+ .../heisenberg_ladder_isotropic/mps_B.f64     | Bin 0 -> 32768 bytes
+ home_page/_data/records.yml                   |  23 ++
+ 22 files changed, 2259 insertions(+)
+ create mode 100644 code/lean/CertifiedGaps/Models/HeisenbergLadderGap.lean
+ create mode 100644 code/lean/CertifiedGaps/Models/HeisenbergLadderMagic.lean
+ create mode 100644 code/lean/CertifiedGaps/Models/HeisenbergLadderSectors.lean
+ create mode 100644 code/lean/CertifiedGaps/Models/HeisenbergLadderSeed.lean
+ create mode 100644 code/lean/CertifiedGaps/Models/HeisenbergLadderTwisted.lean
+ create mode 100644 code/models/heisenberg_ladder_isotropic/README.md
+ create mode 100644 code/models/heisenberg_ladder_isotropic/certify.jl
+ create mode 100644 code/models/heisenberg_ladder_isotropic/check.jl
+ create mode 120000 code/models/heisenberg_ladder_isotropic/results
+ create mode 100644 code/models/heisenberg_ladder_isotropic/src/IsotropicLadder.jl
+ create mode 100644 code/models/heisenberg_ladder_isotropic/src/LiftedSeedData.jl
+ create mode 100644 code/models/heisenberg_ladder_isotropic/src/TrialEnergy.jl
+ create mode 100644 code/models/heisenberg_ladder_isotropic/src/TwistedLadder.jl
+ create mode 100644 data/models/heisenberg_ladder_isotropic/certificate_J1.json
+ create mode 100644 data/models/heisenberg_ladder_isotropic/mps_A.f64
+ create mode 100644 data/models/heisenberg_ladder_isotropic/mps_B.f64
+
+diff --git a/README.md b/README.md
+index cf3c33d..bb6f8c2 100644
+--- a/README.md
++++ b/README.md
+@@ -57,6 +57,7 @@ and each model's `README.md` list every parameter point, seed, and Lean 4 theore
+ | Spin-1 dimerized Heisenberg chain | 2 | $0.5288$, at $\delta = 9/10$ | even $L \ge 2$ | [`code/models/spin1_dimerized`](code/models/spin1_dimerized/) |
+ | Spin-1 Heisenberg chain with single-ion anisotropy | 4 | $0.8994$, at $D = 4$ | even $L \ge 6$ | [`code/models/spin1_largeD`](code/models/spin1_largeD/) |
+ | Two-leg spin-½ Heisenberg ladder | 5 | $1.1024$, at $J_\perp = 4$ | even $L \ge 4$ | [`code/models/heisenberg_ladder`](code/models/heisenberg_ladder/) |
++| Two-leg spin-½ Heisenberg ladder, isotropic ($J_\perp = 1$, moment-and-trial seed) | 1 | $0.1435$, at $J_\perp = 1$ | even $L \ge 32$ | [`code/models/heisenberg_ladder_isotropic`](code/models/heisenberg_ladder_isotropic/) |
+ | Two-leg transverse-field Ising ladder | 3 | $2.5466$, at $g = 4$ | even $L \ge 4$ | [`code/models/two_leg_tfim`](code/models/two_leg_tfim/) |
+ 
+ The following genuinely two-dimensional result uses verified Julia seed arithmetic and the
+diff --git a/code/leaderboard/Leaderboard/Chains/HeisenbergLadder.lean b/code/leaderboard/Leaderboard/Chains/HeisenbergLadder.lean
+index 987af79..5e14b3f 100644
+--- a/code/leaderboard/Leaderboard/Chains/HeisenbergLadder.lean
++++ b/code/leaderboard/Leaderboard/Chains/HeisenbergLadder.lean
+@@ -87,4 +87,18 @@ def Jperp_163069_65536 : ChainCertificate where
+ 
+ theorem Jperp_163069_65536_valid : Jperp_163069_65536.Valid := by decide +kernel
+ 
++/-- `ladder-Jperp-1`: seed `(n₀, β₀) = (32, 99/5)` from
++`data/models/heisenberg_ladder_isotropic/certificate_J1.json`; `log r / β₀ ≥ 0.143549188`. -/
++def Jperp_1 : ChainCertificate where
++  s := [1129392e-8, 10135048e-10, 45868085e-13, 62402309e-18, 8816339e-27, 15771146e-47,
++      49756061e-87, 49513315e-166, 49031368e-324, 48081501e-640, 46236615e-1272, 42756492e-2536,
++      36562353e-5064, 26736114e-10120, 14296396e-20232]
++  t := [2109618e-8, 99568684e-11, 19978962e-13, 79834757e-19, 12747177e-29, 32498105e-51,
++      21122537e-94, 89232314e-181, 15924812e-353, 50719928e-699, 51450222e-1390, 52942507e-2772,
++      56058181e-5536, 62850394e-11064, 79003441e-22120]
++  r := 1715473e-5
++  ε := 14296396e-20232
++
++theorem Jperp_1_valid : Jperp_1.Valid := by decide +kernel
++
+ end Leaderboard.Chains.HeisenbergLadder
+diff --git a/code/leaderboard/Leaderboard/Records/HeisenbergLadder.lean b/code/leaderboard/Leaderboard/Records/HeisenbergLadder.lean
+index ca31e5a..c3394d1 100644
+--- a/code/leaderboard/Leaderboard/Records/HeisenbergLadder.lean
++++ b/code/leaderboard/Leaderboard/Records/HeisenbergLadder.lean
+@@ -43,4 +43,12 @@ theorem Jperp_163069_65536 :
+   RPRing.seeded (model (163069 / 65536)) _ Chains.HeisenbergLadder.Jperp_163069_65536_valid
+     |>.congr (by decide) fun _ _ hLe ↦ (physicalSpectrum_eq _ hLe).symm
+ 
++/-- The two-leg spin-½ Heisenberg ladder at the isotropic point `J⊥ = 1`
++(moment-and-trial seed `(32, 99/5)`, `models/heisenberg_ladder_isotropic`). The seed itself is
++proved from finite inputs in `CertifiedGaps.HeisenbergLadder.Magic.gap_of_inputs`. -/
++theorem Jperp_1 :
++    Record.Seeded (physicalSpectrum 1) 32 1715473e-5 (99 / 5) 32 1129392e-8 2109618e-8 :=
++  RPRing.seeded (model 1) _ Chains.HeisenbergLadder.Jperp_1_valid
++    |>.congr (by decide) fun _ _ hLe ↦ (physicalSpectrum_eq _ hLe).symm
++
+ end Leaderboard.Records.HeisenbergLadder
+diff --git a/code/lean/CertifiedGaps.lean b/code/lean/CertifiedGaps.lean
+index fc1f994..7670079 100644
+--- a/code/lean/CertifiedGaps.lean
++++ b/code/lean/CertifiedGaps.lean
+@@ -118,6 +118,11 @@ import CertifiedGaps.Models.SpinOneLargeD
+ import CertifiedGaps.Models.SpinOneDimerized
+ import CertifiedGaps.Models.HeisenbergLadder
+ import CertifiedGaps.Models.HeisenbergLadderPhysical
++import CertifiedGaps.Models.HeisenbergLadderMagic
++import CertifiedGaps.Models.HeisenbergLadderSectors
++import CertifiedGaps.Models.HeisenbergLadderTwisted
++import CertifiedGaps.Models.HeisenbergLadderSeed
++import CertifiedGaps.Models.HeisenbergLadderGap
+ import CertifiedGaps.Models.StaggeredHeisenberg
+ import CertifiedGaps.Models.StaggeredHeisenbergPhysical
+ import CertifiedGaps.Models.DimerizedHeisenberg
+diff --git a/code/lean/CertifiedGaps/Models/HeisenbergLadderGap.lean b/code/lean/CertifiedGaps/Models/HeisenbergLadderGap.lean
+new file mode 100644
+index 0000000..6b36873
+--- /dev/null
++++ b/code/lean/CertifiedGaps/Models/HeisenbergLadderGap.lean
+@@ -0,0 +1,65 @@
++/-
++Copyright (c) 2026 Tim Kmecl. All rights reserved.
++Released under Apache 2.0 license as described in the file LICENSE.
++Authors: Tim Kmecl
++-/
++import CertifiedGaps.Models.HeisenbergLadderSeed
++
++/-!
++# The spectral gap of the isotropic two-leg ladder from finite inputs
++
++**Theorem** (`gap_of_inputs`). Let `H_L` be the periodic two-leg spin-½ Heisenberg ladder with
++leg and rung couplings `1` (`physicalHamiltonian 1 L`). Assume
++
++1. the trace table `LadderTable`: enclosures of the nine shifted traces
++   `e^{-11 a n} Tr e^{-11 H_n(R)}`, `a = 115607/100000`, of the ladder whose closing bond is
++   rotated by `R = 1`, `R_z(π)`, `R_z(2π/3)`, on `n = 4, 6, 8` rungs;
++2. a trial state: `H_64` has an eigenvalue below `-64 a`.
++
++Then for every even `L ≥ 32` the ground state of `H_L` is unique and the gap exceeds
++`log 17.15473 / (99/5) ≈ 0.14355`.
++
++Everything between the inputs and the conclusion is proved: the magic basis and the sector form
++of the twisted traces (`HeisenbergLadderMagic`, `HeisenbergLadderSectors`,
++`HeisenbergLadderTwisted`), the moment-and-trial seed (`HeisenbergLadderSeed`), and the doubling
++chain from the seed to all even `L ≥ 32` (`RPRing.gapGT_of_chainCertificate`, with the rational
++chain `chain32` checked by the kernel). The two inputs are finite computations, certified in
++`models/heisenberg_ladder_isotropic`.
++-/
++
++open Real
++
++namespace CertifiedGaps.HeisenbergLadder.Magic
++
++/-- The doubling chain from the seed `(32, 99/5)`, generated by `lean_chains.jl` from the seed
++defects `εₛ = 0.01129392`, `εₜ = 0.02109618`; `log r / β₀ ≥ 0.143549`. -/
++def chain32 : ChainCertificate where
++  s := [1129392e-8, 10135048e-10, 45868085e-13, 62402309e-18, 8816339e-27, 15771146e-47,
++      49756061e-87, 49513315e-166, 49031368e-324, 48081501e-640, 46236615e-1272, 42756492e-2536,
++      36562353e-5064, 26736114e-10120, 14296396e-20232]
++  t := [2109618e-8, 99568684e-11, 19978962e-13, 79834757e-19, 12747177e-29, 32498105e-51,
++      21122537e-94, 89232314e-181, 15924812e-353, 50719928e-699, 51450222e-1390, 52942507e-2772,
++      56058181e-5536, 62850394e-11064, 79003441e-22120]
++  r := 1715473e-5
++  ε := 14296396e-20232
++
++theorem chain32_valid : chain32.Valid := by decide +kernel
++
++/-- **The spectral gap of the isotropic two-leg ladder.** From the trace table and the trial
++state, every even ring of `L ≥ 32` rungs has a nondegenerate ground state and gap
++`Δ_L > log 17.15473 / (99/5)`. -/
++theorem gap_of_inputs (htab : LadderTable)
++    (htrial : ∃ i, physicalSpectrum 1 64 i < -(115607 / 100000 * 64)) {L : ℕ} (hL : 32 ≤ L)
++    (hLe : Even L) :
++    GapGT (physicalSpectrum 1 L) (Real.log 17.15473 / (99 / 5)) := by
++  obtain ⟨hs, ht⟩ := seed_of_inputs htab htrial
++  have es : ((chain32.sAt 0 : ℚ) : ℝ) = 1129392e-8 := by
++    norm_num [chain32, ChainCertificate.sAt]
++  have et : ((chain32.tAt 0 : ℚ) : ℝ) = 2109618e-8 := by
++    norm_num [chain32, ChainCertificate.tAt]
++  have er : ((chain32.r : ℚ) : ℝ) = 17.15473 := by norm_num [chain32]
++  rw [physicalSpectrum_eq_magic 1 (by omega)]
++  exact (magic 1).gapGT_of_chainCertificate (n₀ := 32) (by norm_num) (by decide) (by norm_num)
++    chain32_valid ⟨es, et, er⟩ hs ht hL hLe
++
++end CertifiedGaps.HeisenbergLadder.Magic
+diff --git a/code/lean/CertifiedGaps/Models/HeisenbergLadderMagic.lean b/code/lean/CertifiedGaps/Models/HeisenbergLadderMagic.lean
+new file mode 100644
+index 0000000..049c8bd
+--- /dev/null
++++ b/code/lean/CertifiedGaps/Models/HeisenbergLadderMagic.lean
+@@ -0,0 +1,203 @@
++/-
++Copyright (c) 2026 Tim Kmecl. All rights reserved.
++Released under Apache 2.0 license as described in the file LICENSE.
++Authors: Tim Kmecl
++-/
++import CertifiedGaps.Models.HeisenbergLadderPhysical
++
++/-!
++# The two-leg ladder in the magic basis
++
++In the magic basis of a rung,
++
++  `e₁ = (|↑↑⟩ + |↓↓⟩)/√2`, `e₂ = i(|↑↑⟩ - |↓↓⟩)/√2`, `e₃ = -i(|↑↓⟩ + |↓↑⟩)/√2`,
++  `e₄ = (|↑↓⟩ - |↓↑⟩)/√2`,
++
++every leg spin matrix is `i` times a real antisymmetric matrix, `V† S_{a,α} V = i X_{a,α}`, and the
++rung exchange is `diag(1/4, 1/4, 1/4, -3/4)`. So a leg bond is `S ⊗ S = -X ⊗ X` and the physical
++ladder is unitarily equivalent to the reflection-positive ring `magic J⊥` with real
++antisymmetric bond factors `X_{a,α}`, on-site term `J⊥ diag(1/4, 1/4, 1/4, -3/4)` and no internal
++reflection. (The sign of `e₃` makes the cyclic relabeling of the axes a plain permutation of
++the basis.) This is the form the single-site sector theorems (`Transfer/SingleSiteD2.lean`,
++`Transfer/SingleSiteA4.lean`) need; in it the spin rotations act by real signed permutations.
++
++The rung index `Fin 2 × Fin 2` is read as `Fin 4` through `finProdFinEquiv`: the physical basis
++`↑↑, ↑↓, ↓↑, ↓↓` and the magic basis `e₁, …, e₄`. To keep `√2` out of the entrywise proofs,
++`V = W/√2` with `W` the matrix of the vectors `√2 eₖ` (entries `0, ±1, ±i`).
++
++## Main results
++
++* `magic`: the ladder in the magic basis as an `RPRing`.
++* `physicalHamiltonian_eq_magic`: `H_L = V^{⊗L} H_L^{magic} V^{†⊗L}` for `L ≠ 1`.
++* `physicalSpectrum_eq_magic`: the physical and magic ladders have the same spectrum.
++-/
++
++open Matrix
++open scoped Kronecker
++
++namespace CertifiedGaps.HeisenbergLadder.Magic
++
++open SpinHalf
++
++/-- A `4 × 4` matrix as a matrix on the rung space `Fin 2 × Fin 2`. -/
++def rung {R : Type*} (A : Matrix (Fin 4) (Fin 4) R) : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) R :=
++  A.submatrix finProdFinEquiv finProdFinEquiv
++
++/-- Twice the real antisymmetric generators `X_{a,α}`: leg `a` (rows), axis `α` (columns). -/
++def X2tab : Fin 2 → Fin 3 → Matrix (Fin 4) (Fin 4) ℤ :=
++  ![![!![0, 0, -1, 0; 0, 0, 0, 1; 1, 0, 0, 0; 0, -1, 0, 0],
++      !![0, 0, 0, 1; 0, 0, 1, 0; 0, -1, 0, 0; -1, 0, 0, 0],
++      !![0, 1, 0, 0; -1, 0, 0, 0; 0, 0, 0, 1; 0, 0, -1, 0]],
++    ![!![0, 0, -1, 0; 0, 0, 0, -1; 1, 0, 0, 0; 0, 1, 0, 0],
++      !![0, 0, 0, -1; 0, 0, 1, 0; 0, -1, 0, 0; 1, 0, 0, 0],
++      !![0, 1, 0, 0; -1, 0, 0, 0; 0, 0, 0, -1; 0, 0, 1, 0]]]
++
++/-- Twice the generator `X_{a,α}`. -/
++def X2 (α : Fin 2 × Fin 3) : Matrix (Fin 4) (Fin 4) ℤ := X2tab α.1 α.2
++
++/-- The integer generators are antisymmetric (checked by `decide`). -/
++theorem X2_antisymm : ∀ α i j, X2 α j i = -X2 α i j := by decide
++
++/-- The real bond factors `X_{a,α} = X2_{a,α}/2`. -/
++noncomputable def X (α : Fin 2 × Fin 3) : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℝ :=
++  rung ((X2 α).map fun z ↦ (z : ℝ) / 2)
++
++/-- Four times the rung exchange in the magic basis, `diag(1, 1, 1, -3)`. -/
++def O4 : Matrix (Fin 4) (Fin 4) ℤ := Matrix.diagonal ![1, 1, 1, -3]
++
++/-- The rung exchange `S_a · S_b` in the magic basis. -/
++noncomputable def rungO : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℝ := rung (O4.map fun z ↦ (z : ℝ) / 4)
++
++/-- The vectors `√2 eₖ` as columns, in the physical basis `↑↑, ↑↓, ↓↑, ↓↓`. -/
++def W4 : Matrix (Fin 4) (Fin 4) ℂ :=
++  !![1, Complex.I, 0, 0; 0, 0, -Complex.I, 1; 0, 0, -Complex.I, -1; 1, -Complex.I, 0, 0]
++
++/-- `√2 V`. -/
++def W : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ := rung W4
++
++/-- The change of basis to the magic basis, `V = W/√2`. -/
++noncomputable def V : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ := ((Real.sqrt 2 : ℂ))⁻¹ • W
++
++/-- `(1/√2)·conj(1/√2) = 1/2`. -/
++theorem inv_sqrt_two_mul_star : ((Real.sqrt 2 : ℂ))⁻¹ * star ((Real.sqrt 2 : ℂ))⁻¹ = 1 / 2 := by
++  rw [star_inv₀, Complex.star_def, Complex.conj_ofReal, ← mul_inv, ← Complex.ofReal_mul,
++    Real.mul_self_sqrt (by norm_num : (0 : ℝ) ≤ 2)]
++  norm_num
++
++/-- Conjugation by `V` is half the conjugation by `W`. -/
++theorem V_conj (A : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ) :
++    V * A * Vᴴ = (1 / 2 : ℂ) • (W * A * Wᴴ) := by
++  rw [V, conjTranspose_smul, Matrix.smul_mul, Matrix.smul_mul, Matrix.mul_smul, smul_smul,
++    inv_sqrt_two_mul_star]
++
++/-- Conjugation by `V†` is half the conjugation by `W†`. -/
++theorem V_conj' (A : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ) :
++    Vᴴ * A * V = (1 / 2 : ℂ) • (Wᴴ * A * W) := by
++  rw [V, conjTranspose_smul, Matrix.smul_mul, Matrix.mul_smul, Matrix.smul_mul, smul_smul,
++    inv_sqrt_two_mul_star]
++
++/-- `W W† = 2`. -/
++theorem W_mul_conjTranspose : W * Wᴴ = (2 : ℂ) • 1 := by
++  ext ⟨a, b⟩ ⟨c, e⟩
++  fin_cases a <;> fin_cases b <;> fin_cases c <;> fin_cases e <;>
++    simp [W, W4, rung, mul_apply, conjTranspose_apply, Fintype.sum_prod_type, finProdFinEquiv,
++      Fin.sum_univ_two, one_apply] <;> norm_num
++
++/-- `W† W = 2`. -/
++theorem conjTranspose_mul_W : Wᴴ * W = (2 : ℂ) • 1 := by
++  ext ⟨a, b⟩ ⟨c, e⟩
++  fin_cases a <;> fin_cases b <;> fin_cases c <;> fin_cases e <;>
++    simp [W, W4, rung, mul_apply, conjTranspose_apply, Fintype.sum_prod_type, finProdFinEquiv,
++      Fin.sum_univ_two, one_apply] <;> norm_num
++
++/-- `V` is unitary. -/
++theorem V_mul_conjTranspose : V * Vᴴ = 1 := by
++  have h := V_conj 1
++  simp only [Matrix.mul_one] at h
++  rw [W_mul_conjTranspose, smul_smul] at h
++  rw [h]; norm_num
++
++/-- `V` is unitary. -/
++theorem conjTranspose_mul_V : Vᴴ * V = 1 := by
++  have h := V_conj' 1
++  simp only [Matrix.mul_one] at h
++  rw [conjTranspose_mul_W, smul_smul] at h
++  rw [h]; norm_num
++
++/-- The bond factors are antisymmetric. -/
++theorem X_antisymm (α : Fin 2 × Fin 3) : (X α)ᵀ = -X α := by
++  ext p q
++  simp only [X, rung, transpose_apply, submatrix_apply, map_apply, Matrix.neg_apply]
++  rw [X2_antisymm α]
++  push_cast
++  ring
++
++/-- The rung term is symmetric. -/
++theorem rungO_symm : rungOᵀ = rungO := by
++  ext ⟨p, q⟩ ⟨r, s⟩
++  fin_cases p <;> fin_cases q <;> fin_cases r <;> fin_cases s <;>
++    simp [rungO, O4, rung, finProdFinEquiv]
++
++/-- **The ladder in the magic basis**: bond factors `X_{a,α}`, on-site term `J⊥ S_a · S_b`
++(`= J⊥ diag(1/4, 1/4, 1/4, -3/4)`), no internal reflection. -/
++noncomputable def magic (Jperp : ℝ) : RPRing (Fin 2 × Fin 2) (Fin 2 × Fin 3) where
++  C := X
++  o := Jperp • rungO
++  C_symm α := .inr (X_antisymm α)
++  o_symm := by rw [transpose_smul, rungO_symm]
++
++set_option maxHeartbeats 4000000 in
++-- 6 identities of 16 complex entries, each a sum of 16 products: entrywise `simp` is slow.
++/-- The leg spin matrices in the magic basis: `V X_{a,α} V† = -i S_{a,α}`. -/
++theorem V_X_V (α : Fin 2 × Fin 3) :
++    V * (X α).map (↑) * Vᴴ = (-Complex.I) • legS α := by
++  rw [V_conj]
++  obtain ⟨a, k⟩ := α
++  ext ⟨p, q⟩ ⟨r, s⟩
++  fin_cases a <;> fin_cases k <;> fin_cases p <;> fin_cases q <;> fin_cases r <;> fin_cases s <;>
++    simp [X, X2, X2tab, W, W4, rung, legS, spinHalf, mul_apply, conjTranspose_apply,
++      Fintype.sum_prod_type, finProdFinEquiv, Fin.sum_univ_two, one_apply] <;>
++    ring_nf <;> simp [Complex.ext_iff] <;> norm_num
++
++set_option maxHeartbeats 4000000 in
++-- 16 complex entries, each a sum of 16 products: entrywise `simp` is slow.
++/-- The rung exchange in the magic basis: `V rungO V† = ∑_α S_α ⊗ S_α`. -/
++theorem V_rungO_V : V * rungO.map (↑) * Vᴴ = ∑ k, spinHalf k ⊗ₖ spinHalf k := by
++  rw [V_conj]
++  ext ⟨p, q⟩ ⟨r, s⟩
++  fin_cases p <;> fin_cases q <;> fin_cases r <;> fin_cases s <;>
++    simp [rungO, O4, W, W4, rung, spinHalf, mul_apply, conjTranspose_apply, Matrix.sum_apply,
++      Fintype.sum_prod_type, finProdFinEquiv, Fin.sum_univ_two, Fin.sum_univ_three,
++      diagonal_apply] <;>
++    ring_nf <;> simp [Complex.ext_iff] <;> norm_num
++
++/-- **The physical ladder is the magic ladder in another basis**: for `L ≠ 1`,
++`H_L = V^{⊗L} H_L^{magic} V^{†⊗L}`. -/
++theorem physicalHamiltonian_eq_magic (Jperp : ℝ) {L : ℕ} (hL : L ≠ 1) :
++    physicalHamiltonian Jperp L =
++      piTensor (fun _ : Fin L ↦ V) * (magic Jperp).hamiltonian L *
++        piTensor (fun _ : Fin L ↦ Vᴴ) := by
++  rw [(magic Jperp).conj_hamiltonian (fun _ ↦ V) (fun _ ↦ V_mul_conjTranspose) hL,
++    physicalHamiltonian]
++  have hD : ∀ α, (magic Jperp).Dc α = (magic Jperp).Cc α :=
++    (magic Jperp).Dc_eq_of_refl rfl
++  have hC : ∀ α, V * (magic Jperp).Cc α * Vᴴ = (-Complex.I) • legS α := fun α ↦ V_X_V α
++  congr 1
++  · refine Finset.sum_congr rfl fun j _ ↦ Finset.sum_congr rfl fun α _ ↦ ?_
++    rw [hD, hC]
++    congr 1
++    rw [Matrix.smul_kronecker, Matrix.kronecker_smul, smul_smul, neg_mul_neg,
++      Complex.I_mul_I, neg_one_smul, neg_neg]
++  · refine Finset.sum_congr rfl fun j _ ↦ ?_
++    congr 1
++    have : (magic Jperp).oc = (Jperp : ℂ) • rungO.map (↑) := by
++      ext i k; simp [RPRing.oc, magic]
++    rw [this, Matrix.mul_smul, Matrix.smul_mul, V_rungO_V]
++
++/-- **The physical and magic ladders have the same spectrum** with multiplicity (`L ≠ 1`). -/
++theorem physicalSpectrum_eq_magic (Jperp : ℝ) {L : ℕ} (hL : L ≠ 1) :
++    physicalSpectrum Jperp L = (magic Jperp).spectrum L :=
++  (magic Jperp).eigenvalues_eq_spectrum (fun _ ↦ V) (fun _ ↦ V_mul_conjTranspose)
++    (physicalHamiltonian_isHermitian Jperp L) (physicalHamiltonian_eq_magic Jperp hL)
++
++end CertifiedGaps.HeisenbergLadder.Magic
+diff --git a/code/lean/CertifiedGaps/Models/HeisenbergLadderSectors.lean b/code/lean/CertifiedGaps/Models/HeisenbergLadderSectors.lean
+new file mode 100644
+index 0000000..afce26d
+--- /dev/null
++++ b/code/lean/CertifiedGaps/Models/HeisenbergLadderSectors.lean
+@@ -0,0 +1,196 @@
++/-
++Copyright (c) 2026 Tim Kmecl. All rights reserved.
++Released under Apache 2.0 license as described in the file LICENSE.
++Authors: Tim Kmecl
++-/
++import CertifiedGaps.Models.HeisenbergLadderMagic
++import CertifiedGaps.Transfer.SingleSiteA4
++
++/-!
++# `A₄` sectors of the two-leg ladder
++
++In the magic basis (`HeisenbergLadderMagic`) the spin rotations act on a rung by real signed
++permutations, and the bond factors `X_{a,α}` transform as the components of a vector:
++
++* the `π` rotations about `x` and `y` are the diagonal sign matrices `diag(1, -1, 1, -1)` and
++  `diag(1, -1, -1, 1)`, with `R X_{a,α} R = r_α X_{a,α}` for the axis signs
++  `r^x = (1, -1, -1)`, `r^y = (-1, 1, -1)`;
++* the cyclic relabeling `x → y → z → x` of the axes is the permutation `(e₁ e₂ e₃)` of the
++  magic basis (fixing the singlet `e₄`): `X_{a,α+1}(i, j) = X_{a,α}(σ i, σ j)`;
++* the rung term `diag(1/4, 1/4, 1/4, -3/4)` is invariant under all of them.
++
++So the generic `A₄` theorem applies (`ladderA4`), and the plain, `P`-twisted and `C`-twisted
++traces of the magic ladder have the sector form `SectorScheme.ion` (`sectorApprox_ion`).
++The integer identities behind each symmetry are checked by `decide`.
++-/
++
++open Matrix
++
++namespace CertifiedGaps.HeisenbergLadder.Magic
++
++open SingleSite
++
++/-! ### Integer data -/
++
++/-- An entry of an integer `4 × 4` matrix (a plain function value, so that statements about
++entries are decidable). -/
++def ent (M : Matrix (Fin 4) (Fin 4) ℤ) (i j : Fin 4) : ℤ := M i j
++
++/-- The rung term as a plain function. -/
++def O4f (i j : Fin 4) : ℤ := if i = j then ![1, 1, 1, -3] i else 0
++
++theorem O4_eq (i j : Fin 4) : O4 i j = O4f i j := by
++  simp [O4, O4f, diagonal_apply]
++
++/-- The axis signs of the `π` rotation about `x`. -/
++def rxi : Fin 3 → ℤ := ![1, -1, -1]
++/-- The axis signs of the `π` rotation about `y`. -/
++def ryi : Fin 3 → ℤ := ![-1, 1, -1]
++/-- The `π` rotation about `x` on the magic basis. -/
++def dxi : Fin 4 → ℤ := ![1, -1, 1, -1]
++/-- The `π` rotation about `y` on the magic basis. -/
++def dyi : Fin 4 → ℤ := ![1, -1, -1, 1]
++
++theorem X2_sign_x : ∀ α i j, dxi i * dxi j * X2 α i j = rxi α.2 * X2 α i j := by decide
++theorem X2_sign_y : ∀ α i j, dyi i * dyi j * X2 α i j = ryi α.2 * X2 α i j := by decide
++theorem O4f_sign_x : ∀ i j, dxi i * dxi j * O4f i j = O4f i j := by decide
++theorem O4f_sign_y : ∀ i j, dyi i * dyi j * O4f i j = O4f i j := by decide
++theorem O4_sign_x (i j : Fin 4) : dxi i * dxi j * O4 i j = O4 i j := by
++  rw [O4_eq]; exact O4f_sign_x i j
++theorem O4_sign_y (i j : Fin 4) : dyi i * dyi j * O4 i j = O4 i j := by
++  rw [O4_eq]; exact O4f_sign_y i j
++theorem dxi_sq : ∀ i, dxi i * dxi i = 1 := by decide
++theorem dyi_sq : ∀ i, dyi i * dyi i = 1 := by decide
++
++/-- The cyclic relabeling of the axes on the magic basis as a function: `σ = (0 1 2)`, `3` fixed,
++read as `X_{a,α+1}(i, j) = X_{a,α}(σ i, σ j)`. -/
++def cpermF : Fin 4 → Fin 4 := ![1, 2, 0, 3]
++
++/-- The next axis `x → y → z → x`. -/
++def nextAxis : Fin 3 → Fin 3 := ![1, 2, 0]
++
++theorem finRotate_three (k : Fin 3) : finRotate 3 k = nextAxis k := by
++  fin_cases k <;> rfl
++
++/-- `σ` as a permutation. -/
++def cperm : Equiv.Perm (Fin 4) where
++  toFun := cpermF
++  invFun := ![2, 0, 1, 3]
++  left_inv := by decide
++  right_inv := by decide
++
++theorem X2tab_cycle : ∀ (a : Fin 2) (k : Fin 3) (i j : Fin 4),
++    ent (X2tab a (nextAxis k)) i j = ent (X2tab a k) (cpermF i) (cpermF j) := by decide
++
++theorem X2_cycle (α : Fin 2 × Fin 3) (i j : Fin 4) :
++    X2 (α.1, finRotate 3 α.2) i j = X2 α (cperm i) (cperm j) := by
++  obtain ⟨a, k⟩ := α
++  rw [X2, finRotate_three]
++  exact X2tab_cycle a k i j
++
++theorem O4f_cycle : ∀ i j, O4f (cpermF i) (cpermF j) = O4f i j := by decide
++
++theorem O4_cycle (i j : Fin 4) : O4 (cperm i) (cperm j) = O4 i j := by
++  rw [O4_eq, O4_eq]; exact O4f_cycle i j
++
++/-! ### The symmetries -/
++
++/-- A sign vector on the rung space from one on `Fin 4`. -/
++def rungSign (d : Fin 4 → ℤ) : Fin 2 × Fin 2 → ℝ := fun p ↦ (d (finProdFinEquiv p) : ℝ)
++
++theorem rungSign_sq {d : Fin 4 → ℤ} (hd : ∀ i, d i * d i = 1) (p : Fin 2 × Fin 2) :
++    rungSign d p * rungSign d p = 1 := by
++  simp only [rungSign]; exact_mod_cast hd _
++
++/-- A `π` rotation about an axis, as a sign symmetry of the magic ladder. -/
++noncomputable def axisSym (Jperp : ℝ) (d : Fin 4 → ℤ) (r : Fin 3 → ℤ) (hd : ∀ i, d i * d i = 1)
++    (hr : ∀ k, r k * r k = 1) (hX : ∀ α i j, d i * d j * X2 α i j = r α.2 * X2 α i j)
++    (hO : ∀ i j, d i * d j * O4 i j = O4 i j) :
++    SignSymmetry (magic Jperp).C (magic Jperp).o where
++  sign α := (r α.2 : ℝ)
++  sign_sq α := by exact_mod_cast hr α.2
++  map := conjAlgHom (signUnitary (rungSign d) (rungSign_sq hd))
++  trace_map := trace_conjAlgHom _
++  map_C α := by
++    rw [conjAlgHom_signUnitary_apply]
++    ext p q
++    have h : (d (finProdFinEquiv p) : ℝ) * d (finProdFinEquiv q) *
++        X2 α (finProdFinEquiv p) (finProdFinEquiv q) =
++          r α.2 * X2 α (finProdFinEquiv p) (finProdFinEquiv q) := by
++      exact_mod_cast hX α _ _
++    simp only [of_apply, magic, X, rung, submatrix_apply, map_apply, Matrix.smul_apply,
++      smul_eq_mul, rungSign]
++    linear_combination h / 2
++  map_o := by
++    rw [conjAlgHom_signUnitary_apply]
++    ext p q
++    have h : (d (finProdFinEquiv p) : ℝ) * d (finProdFinEquiv q) *
++        O4 (finProdFinEquiv p) (finProdFinEquiv q) = O4 (finProdFinEquiv p) (finProdFinEquiv q) := by
++      exact_mod_cast hO _ _
++    simp only [of_apply, magic, rungO, rung, submatrix_apply, map_apply, Matrix.smul_apply,
++      smul_eq_mul, rungSign]
++    linear_combination Jperp * h / 4
++
++/-- The relabeling of the bond labels: `(a, α) ↦ (a, α + 1)`. -/
++def labelCycle : Equiv.Perm (Fin 2 × Fin 3) := Equiv.prodCongr (Equiv.refl _) (finRotate 3)
++
++/-- The basis permutation of the rung space for the cyclic relabeling. -/
++def rungCycle : Equiv.Perm (Fin 2 × Fin 2) :=
++  finProdFinEquiv.trans (cperm.trans (finProdFinEquiv (m := 2) (n := 2)).symm)
++
++/-- The cyclic relabeling of the axes, as a label symmetry of the magic ladder. -/
++noncomputable def cycleSym (Jperp : ℝ) : LabelSymmetry (magic Jperp).C (magic Jperp).o where
++  perm := labelCycle
++  map := (reindexAlgEquiv ℝ ℝ rungCycle.symm).toAlgHom
++  trace_map A := trace_reindex_self _ A
++  map_C α := by
++    change reindexAlgEquiv ℝ ℝ rungCycle.symm (X α) = X (labelCycle α)
++    ext p q
++    simp only [coe_reindexAlgEquiv, reindex_apply, submatrix_apply, Equiv.symm_symm, X, rung,
++      map_apply, rungCycle, labelCycle, Equiv.trans_apply, Equiv.apply_symm_apply,
++      Equiv.prodCongr_apply, Equiv.coe_refl]
++    rw [show Prod.map id (finRotate 3) α = (α.1, finRotate 3 α.2) from rfl, X2_cycle]
++  map_o := by
++    change reindexAlgEquiv ℝ ℝ rungCycle.symm (Jperp • rungO) = Jperp • rungO
++    ext p q
++    simp only [coe_reindexAlgEquiv, reindex_apply, submatrix_apply, Equiv.symm_symm, rungO, rung,
++      map_apply, rungCycle, Equiv.trans_apply, Equiv.apply_symm_apply, Matrix.smul_apply,
++      smul_eq_mul]
++    rw [O4_cycle]
++
++/-- **The `A₄` symmetry of the magic ladder.** -/
++noncomputable def ladderA4 (Jperp : ℝ) : A4Symmetry (magic Jperp).C (magic Jperp).o where
++  x := axisSym Jperp dxi rxi dxi_sq (by decide) X2_sign_x O4_sign_x
++  y := axisSym Jperp dyi ryi dyi_sq (by decide) X2_sign_y O4_sign_y
++  cycle := cycleSym Jperp
++  x_cycle α := by
++    obtain ⟨a, k⟩ := α
++    fin_cases k <;> norm_num [axisSym, cycleSym, labelCycle, rxi, ryi]
++  y_cycle α := by
++    obtain ⟨a, k⟩ := α
++    fin_cases k <;> norm_num [axisSym, cycleSym, labelCycle, rxi, ryi]
++  cycle_cube α := by
++    obtain ⟨a, k⟩ := α
++    fin_cases k <;> rfl
++
++/-- The `P` twist of the generic theorem: the signs `r^x r^y = (-1, -1, 1)` of the `π` rotation
++about `z`. -/
++theorem ladderA4_sz (Jperp : ℝ) (α : Fin 2 × Fin 3) :
++    (ladderA4 Jperp).sz α = ![(-1 : ℝ), -1, 1] α.2 := by
++  obtain ⟨a, k⟩ := α
++  fin_cases k <;> norm_num [D2Symmetry.sz, ladderA4, axisSym, rxi, ryi]
++
++/-- **Sector form of the magic ladder.** For `β ≥ 0` and finitely many lengths `n ≥ 2`, the
++plain, `P`-twisted and cyclically twisted traces are approximated by `I + 2O + 3N`,
++`I + 2O - N`, `I - O`. -/
++theorem sectorApprox_ion (Jperp : ℝ) {β : ℝ} (hβ : 0 ≤ β) (ns : Finset ℕ)
++    (hns : ∀ n ∈ ns, 2 ≤ n) :
++    SectorApprox SectorScheme.ion
++      ![fun n ↦ (magic Jperp).partitionFunction n β,
++        fun n ↦ SingleSite.partitionFunction (magic Jperp).C (magic Jperp).o n
++          (ladderA4 Jperp).sz β,
++        fun n ↦ twistPartitionFunction (magic Jperp).C (magic Jperp).o n (fun _ ↦ 1)
++          labelCycle β] ns :=
++  (magic Jperp).sectorApprox_ion rfl (ladderA4 Jperp) hβ ns hns
++
++end CertifiedGaps.HeisenbergLadder.Magic
+diff --git a/code/lean/CertifiedGaps/Models/HeisenbergLadderSeed.lean b/code/lean/CertifiedGaps/Models/HeisenbergLadderSeed.lean
+new file mode 100644
+index 0000000..cc4932d
+--- /dev/null
++++ b/code/lean/CertifiedGaps/Models/HeisenbergLadderSeed.lean
+@@ -0,0 +1,222 @@
++/-
++Copyright (c) 2026 Tim Kmecl. All rights reserved.
++Released under Apache 2.0 license as described in the file LICENSE.
++Authors: Tim Kmecl
++-/
++import CertifiedGaps.Models.HeisenbergLadderTwisted
++import CertifiedGaps.Seed.LiftedSeed
++
++/-!
++# The seed of the isotropic ladder at `(32, 99/5)`
++
++The seed `P_s(32, 99/5) ≥ 1 - εₛ`, `P_τ(64, 99/5) ≥ 1 - εₜ` of the two-leg ladder at
++`J⊥ = 1` (Kmecl, *A uniform spectral gap for the isotropic two-leg spin-½ Heisenberg ladder*,
++moment-and-trial seed), as an instance of the generic `LiftedSeed.purities`:
++
++* the table at `b₀ = 11`, `κ = a = 115607/100000`: enclosures of the shifted traces
++  `e^{-b₀ a n} Z_n(b₀, R)` of the physical ladder twisted by `R = 1, P, C` at `n = 4, 6, 8`
++  (`physicalTwistedZ`);
++* the filters `x⁴ (x² - t)²` with caps `v` in all three sectors, masses at order `q = 8`, the seed
++  length `k = q r = 16` (so `n₀ = 32`), the lifting `β = (9/5) b₀ = 99/5`.
++
++The sector form of the three traces is proved (`sectorApprox_ion`, `physicalTwistedZ_pRot`,
++`physicalTwistedZ_cRot`). The remaining inputs are the table (`LadderTable`) and one eigenvalue of
++the physical `H₆₄` below `-64a` (a trial state), both certified numerically in
++`models/heisenberg_ladder_isotropic`.
++
++## Main results
++
++* `ladderSeed_valid`: the rational conditions, by `decide`.
++* `seed_of_inputs`: the two purity bounds from the table and the trial state.
++-/
++
++open Finset Real Matrix
++open scoped Kronecker
++
++namespace CertifiedGaps.HeisenbergLadder.Magic
++
++open SpinOneHeisenberg SpinHalf
++
++/-! ### The data -/
++
++/-- Lower ends of the table: rows `n = 4, 6, 8`, columns the twists `1, P, C`. -/
++def tableLoRows : List (List ℚ) :=
++  [[8621556135595e-12, 397948416009e-12, 1017052845332e-12],
++   [2335272307598e-12, 721572267055e-12, 1002273259288e-12],
++   [1474142006175e-12, 875509733307e-12, 1005841543387e-12]]
++
++/-- Upper ends of the table. -/
++def tableHiRows : List (List ℚ) :=
++  [[8621556135652e-12, 397948416018e-12, 1017052845352e-12],
++   [2335272307929e-12, 721572267742e-12, 1002273260236e-12],
++   [1474142021462e-12, 875509826141e-12, 1005841649411e-12]]
++
++/-- A table entry at a length `n ∈ {4, 6, 8}`. -/
++def tableAt (rows : List (List ℚ)) (g : Fin 3) (n : ℕ) : Option ℚ :=
++  if n ∈ [4, 6, 8] then some ((rows.getD ((n - 4) / 2) []).getD g 0) else none
++
++/-- The table of shifted traces at `b₀ = 11`. -/
++def ladderTable : TraceBounds 2 where
++  lengths := [4, 6, 8]
++  lo := tableAt tableLoRows
++  hi := tableAt tableHiRows
++
++/-- The rational data of the seed at `(32, 99/5)`. -/
++def ladderSeed : LiftedSeed where
++  table := ladderTable
++  filter := ![some (2, [-7 / 100, 0, 1]), some (2, [-1 / 20, 0, 1]), some (2, [-11 / 100, 0, 1])]
++  cap := ![some (100121 / 100000), some (10399 / 20000), some (38697 / 50000)]
++  q := 8
++  mass := ![1012283724598e-12, 6442110529e-12, 149658072039e-12]
++  r := 2
++  j := 5
++  l := 9
++  D := 113070321e-8
++  E := 103556126e-8
++  tau := 104348976e-8
++  tau0 := 105934675e-8
++  t₀ := 9598804e-7
++  steps := [99997634e-8, 99999188e-8, 99999189e-8]
++  Rq := 1071797e-8
++  spatialDefect := 1129392e-8
++  thermalDefect := 2109618e-8
++  beta := 11
++  kappa := 115607 / 100000
++
++/-! The conditions of `ladderSeed.Valid`, each checked by its own `decide`. -/
++
++theorem ladderSeed_filters :
++    ∀ s : Fin (ladderSeed.low.scheme.m + 1), ladderSeed.low.FilterCheck s := by
++  decide +kernel
++theorem ladderSeed_masses :
++    ∀ s : Fin 3, OptLE (ladderSeed.table.hiS SectorScheme.ion s ladderSeed.q)
++      (ladderSeed.mass s) := by
++  decide +kernel
++theorem ladderSeed_shapeValid : ladderSeed.ShapeValid := by decide +kernel
++theorem ladderSeed_liftValid : ladderSeed.LiftValid := by decide +kernel
++theorem ladderSeed_spatialValid : ladderSeed.SpatialValid := by decide +kernel
++theorem ladderSeed_thermalValid : ladderSeed.ThermalValid := by decide +kernel
++
++theorem ladderSeed_valid : ladderSeed.Valid :=
++  ⟨ladderSeed_filters, ladderSeed_masses, ladderSeed_shapeValid, ladderSeed_liftValid,
++    ladderSeed_spatialValid, ladderSeed_thermalValid⟩
++
++/-! ### The traces -/
++
++/-- The three traces: the physical ladder twisted by `1`, `P = π` about `z`, `C = 2π/3` about
++`z`. -/
++noncomputable def ladderTraces : Fin 3 → ℕ → ℝ → ℝ :=
++  ![physicalTwistedZ 1 1, physicalTwistedZ 1 pRot, physicalTwistedZ 1 cRot]
++
++/-- **The trace table.** The shifted traces `e^{-11 a n} Z_n(11, R)`, `a = 115607/100000`, of the
++physical ladder twisted by `R = 1, P, C` lie strictly between the table ends at `n = 4, 6, 8`. -/
++def LadderTable : Prop :=
++  ladderTable.HoldsStrict fun g n ↦ shiftedTrace 11 (115607 / 100000) n (ladderTraces g n 11)
++
++/-- The leg exchange twisted by a real matrix is Hermitian. -/
++theorem legRotExchange_isHermitian (R : Matrix (Fin 3) (Fin 3) ℝ) :
++    (legRotExchange R).IsHermitian := by
++  refine isSelfAdjoint_sum _ fun a _ ↦ isSelfAdjoint_sum _ fun α _ ↦
++    isSelfAdjoint_sum _ fun β _ ↦ ?_
++  change ((R α β : ℂ) • (legS (a, α) ⊗ₖ legS (a, β)))ᴴ = _
++  rw [conjTranspose_smul, conjTranspose_kronecker, (legS_isHermitian _).eq,
++    (legS_isHermitian _).eq, Complex.star_def, Complex.conj_ofReal]
++
++/-- The twisted ladder is Hermitian. -/
++theorem physicalTwisted_isHermitian (Jperp : ℝ) (R : Matrix (Fin 3) (Fin 3) ℝ) (L : ℕ) :
++    (physicalTwisted Jperp R L).IsHermitian := by
++  refine (twistedRingHamiltonian_isHermitian (legRotExchange_isHermitian 1)
++    (legRotExchange_isHermitian R) L).add ?_
++  refine isSelfAdjoint_sum _ fun j _ ↦ siteOp_isHermitian j ?_
++  show (rungExchangeC Jperp)ᴴ = rungExchangeC Jperp
++  rw [rungExchangeC, conjTranspose_smul, conjTranspose_sum, Complex.star_def, Complex.conj_ofReal]
++  simp only [conjTranspose_kronecker, (spinHalf_isHermitian _).eq]
++
++/-- The untwisted trace is the partition function of the magic ring. -/
++theorem physicalTwistedZ_one (Jperp : ℝ) {L : ℕ} (hL : L ≠ 1) (β : ℝ) :
++    physicalTwistedZ Jperp 1 L β = (magic Jperp).partitionFunction L β := by
++  rw [physicalTwistedZ_eq_magic Jperp 1 hL, RPRing.partitionFunction,
++    RPRing.hamiltonian_eq_singleSite _ rfl, SingleSite.hamiltonian, magicRotBond_one Jperp]
++  rfl
++
++/-- **Sector form of the three physical traces** at every `β ≥ 0` on finitely many lengths
++`n ≥ 2`. -/
++theorem sectorApprox_ladderTraces {β : ℝ} (hβ : 0 ≤ β) (ns : Finset ℕ) (hns : ∀ n ∈ ns, 2 ≤ n) :
++    SectorApprox SectorScheme.ion (fun g n ↦ ladderTraces g n β) ns := by
++  refine (sectorApprox_ion 1 hβ ns hns).congr fun g n hn ↦ ?_
++  have hn1 : n ≠ 1 := by have := hns n hn; omega
++  fin_cases g
++  · exact (physicalTwistedZ_one 1 hn1 β).symm
++  · exact (physicalTwistedZ_pRot 1 hn1 β).symm
++  · exact (physicalTwistedZ_cRot 1 hn1 β).symm
++
++/-! ### The seed -/
++
++theorem ladderSeed_k : ladderSeed.k = 16 := rfl
++
++theorem ladderSeed_beta : ((ladderSeed.beta : ℚ) : ℝ) = 11 := by norm_num [ladderSeed]
++
++theorem ladderSeed_kappa : ((ladderSeed.kappa : ℚ) : ℝ) = 115607 / 100000 := by
++  norm_num [ladderSeed]
++
++theorem ladderSeed_liftBeta : ((ladderSeed.liftBeta : ℚ) : ℝ) = 99 / 5 := by
++  norm_num [ladderSeed, LiftedSeed.liftBeta]
++
++theorem ladderSeed_lengths₀ : ∀ n ∈ ladderSeed.lengths₀, 2 ≤ n := by
++  intro n hn
++  simp only [LiftedSeed.lengths₀, ladderSeed, ladderTable, LiftedSeed.k, mem_union,
++    List.mem_toFinset, List.mem_cons, List.not_mem_nil, mem_insert, mem_singleton, or_false] at hn
++  omega
++
++theorem ladderSeed_lengths₁ : ∀ n ∈ ladderSeed.lengths₁, 2 ≤ n := by
++  intro n hn
++  simp only [LiftedSeed.lengths₁, ladderSeed, LiftedSeed.k, mem_insert, mem_singleton] at hn
++  omega
++
++/-- **The seed at `(32, 99/5)` from its inputs.** From the trace table at `b₀ = 11` and one
++eigenvalue of the physical `H₆₄` below `-64a`:
++`P_s(32, 99/5) ≥ 1 - 0.01129392` and `P_τ(64, 99/5) ≥ 1 - 0.02109618` (purities of the magic
++ring, whose spectrum is the physical one). -/
++theorem seed_of_inputs (htab : LadderTable)
++    (htrial : ∃ i, physicalSpectrum 1 64 i < -(115607 / 100000 * 64)) :
++    1 - (1129392e-8 : ℝ) ≤ (magic 1).spatialPurity 32 (99 / 5) ∧
++      1 - (2109618e-8 : ℝ) ≤ (magic 1).thermalPurity 64 (99 / 5) := by
++  have hrep : ∀ g, BoltzmannRep (ladderTraces g ladderSeed.k) := fun g ↦ by
++    fin_cases g <;>
++      exact boltzmannRep_gibbsTrace (physicalTwisted_isHermitian _ _ _)
++  have hE : ∀ β, ladderTraces 0 (4 * ladderSeed.k) β =
++      ∑ i, exp (-(β * (magic 1).spectrum (4 * ladderSeed.k) i)) := fun β ↦ by
++    change physicalTwistedZ 1 1 (4 * ladderSeed.k) β = _
++    rw [physicalTwistedZ_one 1 (by decide), RPRing.partitionFunction_eq_sum]
++  have htrial' : ∃ i, (magic 1).spectrum (4 * ladderSeed.k) i <
++      -((ladderSeed.kappa : ℝ) * ((4 * ladderSeed.k : ℕ) : ℝ)) := by
++    rw [show 4 * ladderSeed.k = 64 from rfl, ladderSeed_kappa,
++      ← physicalSpectrum_eq_magic 1 (by decide)]
++    push_cast
++    exact htrial
++  have hpos : 0 < ladderTraces 0 (2 * ladderSeed.k) ladderSeed.liftBeta := by
++    change 0 < physicalTwistedZ 1 1 (2 * ladderSeed.k) _
++    rw [physicalTwistedZ_one 1 (by decide)]
++    exact (magic 1).partitionFunction_pos _ _
++  have htab' : ladderSeed.table.HoldsStrict
++      (fun g n ↦ shiftedTrace ladderSeed.beta ladderSeed.kappa n
++        (ladderTraces g n ladderSeed.beta)) := by
++    rw [ladderSeed_beta, ladderSeed_kappa]
++    exact htab
++  obtain ⟨h1, h2⟩ := LiftedSeed.purities ladderSeed_valid (Z := ladderTraces)
++    (sectorApprox_ladderTraces (by rw [ladderSeed_beta]; norm_num) _ ladderSeed_lengths₀)
++    (sectorApprox_ladderTraces (by rw [ladderSeed_liftBeta]; norm_num) _ ladderSeed_lengths₁)
++    htab' hrep _ hE htrial' hpos
++  have e1 : ((ladderSeed.spatialDefect : ℚ) : ℝ) = 1129392e-8 := by norm_num [ladderSeed]
++  have e2 : ((ladderSeed.thermalDefect : ℚ) : ℝ) = 2109618e-8 := by norm_num [ladderSeed]
++  have z (n : ℕ) (hn : n ≠ 1) (β : ℝ) : ladderTraces 0 n β = (magic 1).partitionFunction n β :=
++    physicalTwistedZ_one 1 hn β
++  rw [ladderSeed_liftBeta, show 4 * ladderSeed.k = 64 from rfl,
++    show 2 * ladderSeed.k = 32 from rfl, e1, z 64 (by decide), z 32 (by decide)] at h1
++  rw [ladderSeed_liftBeta, show 4 * ladderSeed.k = 64 from rfl, e2, z 64 (by decide),
++    z 64 (by decide)] at h2
++  refine ⟨?_, ?_⟩
++  · rw [RPRing.spatialPurity, show 2 * 32 = 64 from rfl]; exact h1
++  · rw [RPRing.thermalPurity]; exact h2
++
++end CertifiedGaps.HeisenbergLadder.Magic
+diff --git a/code/lean/CertifiedGaps/Models/HeisenbergLadderTwisted.lean b/code/lean/CertifiedGaps/Models/HeisenbergLadderTwisted.lean
+new file mode 100644
+index 0000000..3562cfa
+--- /dev/null
++++ b/code/lean/CertifiedGaps/Models/HeisenbergLadderTwisted.lean
+@@ -0,0 +1,362 @@
++/-
++Copyright (c) 2026 Tim Kmecl. All rights reserved.
++Released under Apache 2.0 license as described in the file LICENSE.
++Authors: Tim Kmecl
++-/
++import CertifiedGaps.Models.HeisenbergLadderSectors
++import CertifiedGaps.Heisenberg.SectorTransferC
++
++/-!
++# Twisted two-leg ladders
++
++The physical ladder twisted by a real `3 × 3` matrix `R` on its closing bond,
++
++  `H_L(R) = ∑_{j < L-1} ∑_a S_{a,j} · S_{a,j+1} + ∑_a ∑_{αβ} R_{αβ} S^α_{a,L-1} S^β_{a,0}
++           + J⊥ ∑_j S_{1,j} · S_{2,j}`
++
++(`physicalTwisted`), for `R = 1`, the `π` rotation `pRot` about `z`, and the `2π/3` rotation
++`cRot` about `z` (or its inverse). In the magic basis the closing bond becomes
++`-∑_a ∑_{αβ} R_{αβ} X_{a,α} ⊗ X_{a,β}` (`magicRotBond`). A real orthogonal change `Q` of the rung
++basis with `Q X_{a,α} Qᵀ = ∑_β c_{αβ} X_{a,β}` turns the twist `R` into `cᵀ R c`
++(`conj_magicRotBond`): the triplet of a rung transforms as a vector. With Lu's rotation `cBasis`
++(`cBasisᵀ cRot cBasis = permRot (x → y → z)`) this identifies the `C`-twisted ladder with the
++cyclically relabeled ring of the generic `A₄` theorem; the `P`-twisted ladder is directly the
++sign-twisted ring.
++
++## Main results
++
++* `physicalTwistedZ_pRot`: `Z_L(β, P) = SingleSite.partitionFunction … (ladderA4 J).sz`.
++* `physicalTwistedZ_cRot`, `physicalTwistedZ_cRot_transpose`:
++  `Z_L(β, C) = Z_L(β, C⁻¹) = twistPartitionFunction … labelCycle`.
++-/
++
++open Matrix
++open scoped Kronecker
++
++namespace CertifiedGaps.HeisenbergLadder.Magic
++
++open SingleSite SpinHalf SpinOneHeisenberg SpinOne
++
++/-! ### Definitions -/
++
++/-- The leg exchange of a rung pair with the second rung rotated by `R`:
++`∑_a ∑_{αβ} R_{αβ} S^α_a ⊗ S^β_a`. -/
++noncomputable def legRotExchange (R : Matrix (Fin 3) (Fin 3) ℝ) :
++    Matrix ((Fin 2 × Fin 2) × (Fin 2 × Fin 2)) ((Fin 2 × Fin 2) × (Fin 2 × Fin 2)) ℂ :=
++  ∑ a : Fin 2, ∑ α, ∑ β, (R α β : ℂ) • (legS (a, α) ⊗ₖ legS (a, β))
++
++/-- The rung exchange `J⊥ S_1 · S_2`. -/
++noncomputable def rungExchangeC (Jperp : ℝ) : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ :=
++  (Jperp : ℂ) • ∑ k, spinHalf k ⊗ₖ spinHalf k
++
++/-- **The physical ladder twisted by `R`** on its closing bond `L - 1 → 0`. -/
++noncomputable def physicalTwisted (Jperp : ℝ) (R : Matrix (Fin 3) (Fin 3) ℝ) (L : ℕ) :
++    Matrix (Fin L → Fin 2 × Fin 2) (Fin L → Fin 2 × Fin 2) ℂ :=
++  twistedRingHamiltonian (legRotExchange 1) (legRotExchange R) L + siteSum (rungExchangeC Jperp) L
++
++/-- The twisted partition function `Z_L(β, R) = Re Tr e^{-β H_L(R)}`. -/
++noncomputable def physicalTwistedZ (Jperp : ℝ) (R : Matrix (Fin 3) (Fin 3) ℝ) (L : ℕ) (β : ℝ) :
++    ℝ :=
++  gibbsTrace (physicalTwisted Jperp R L) β
++
++/-- The `π` rotation about `z`. -/
++def pRot : Matrix (Fin 3) (Fin 3) ℝ := !![-1, 0, 0; 0, -1, 0; 0, 0, 1]
++
++/-- The bond factors as complex matrices. -/
++noncomputable def Xc (α : Fin 2 × Fin 3) : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ :=
++  (X α).map (↑)
++
++/-- The magic bond twisted by `R`: `-∑_a ∑_{αβ} R_{αβ} X_{a,α} ⊗ X_{a,β}`. -/
++noncomputable def magicRotBond (R : Matrix (Fin 3) (Fin 3) ℝ) :
++    Matrix ((Fin 2 × Fin 2) × (Fin 2 × Fin 2)) ((Fin 2 × Fin 2) × (Fin 2 × Fin 2)) ℂ :=
++  -∑ a : Fin 2, ∑ α, ∑ β, (R α β : ℂ) • (Xc (a, α) ⊗ₖ Xc (a, β))
++
++/-! ### From the physical basis to the magic basis -/
++
++/-- `V† S_{a,α} V = i X_{a,α}`. -/
++theorem Vh_legS_V (α : Fin 2 × Fin 3) : Vᴴ * legS α * V = Complex.I • Xc α := by
++  have h := V_X_V α
++  have e : legS α = Complex.I • (V * Xc α * Vᴴ) := by
++    rw [Xc, h, smul_smul, mul_neg, Complex.I_mul_I, neg_neg, one_smul]
++  rw [e, Matrix.mul_smul, Matrix.smul_mul]
++  congr 1
++  simp only [← Matrix.mul_assoc, conjTranspose_mul_V, Matrix.one_mul]
++  rw [Matrix.mul_assoc, conjTranspose_mul_V, Matrix.mul_one]
++
++/-- `V† (J⊥ S_1 · S_2) V = J⊥ rungO`. -/
++theorem Vh_rung_V (Jperp : ℝ) :
++    Vᴴ * rungExchangeC Jperp * V = (magic Jperp).o.map (↑) := by
++  have e : ∑ k, spinHalf k ⊗ₖ spinHalf k = V * rungO.map (↑) * Vᴴ := V_rungO_V.symm
++  rw [rungExchangeC, e, Matrix.mul_smul, Matrix.smul_mul]
++  simp only [← Matrix.mul_assoc, conjTranspose_mul_V, Matrix.one_mul]
++  rw [Matrix.mul_assoc, conjTranspose_mul_V, Matrix.mul_one]
++  ext i j
++  simp [magic]
++
++/-- In the magic basis the `R`-twisted leg exchange is `magicRotBond R`. -/
++theorem conj_legRotExchange (R : Matrix (Fin 3) (Fin 3) ℝ) :
++    (V ⊗ₖ V)ᴴ * legRotExchange R * (V ⊗ₖ V) = magicRotBond R := by
++  rw [legRotExchange, magicRotBond, conjTranspose_kronecker, Finset.mul_sum, Finset.sum_mul,
++    ← Finset.sum_neg_distrib]
++  refine Finset.sum_congr rfl fun a _ ↦ ?_
++  rw [Finset.mul_sum, Finset.sum_mul, ← Finset.sum_neg_distrib]
++  refine Finset.sum_congr rfl fun α _ ↦ ?_
++  rw [Finset.mul_sum, Finset.sum_mul, ← Finset.sum_neg_distrib]
++  refine Finset.sum_congr rfl fun β _ ↦ ?_
++  rw [Matrix.mul_smul, Matrix.smul_mul, ← mul_kronecker_mul, ← mul_kronecker_mul,
++    Vh_legS_V, Vh_legS_V, Matrix.smul_kronecker, Matrix.kronecker_smul, smul_smul, smul_smul,
++    mul_assoc, Complex.I_mul_I, mul_neg_one, neg_smul]
++
++/-! ### Rotations of the rung basis -/
++
++/-- `(∑ f) ⊗ (∑ g) = ∑∑ f ⊗ g`. -/
++theorem sum_kronecker_sum {ι κ m : Type*} [Fintype ι] [Fintype κ] [Fintype m]
++    (f : ι → Matrix m m ℂ) (g : κ → Matrix m m ℂ) :
++    (∑ i, f i) ⊗ₖ (∑ k, g k) = ∑ i, ∑ k, f i ⊗ₖ g k := by
++  ext p q
++  simp [Matrix.sum_apply, Finset.sum_mul, Finset.mul_sum]
++  exact Finset.sum_comm
++
++/-- **Rotating the rung basis** by a real orthogonal `Q` under which the generators transform
++linearly, `Q X_{a,α} Qᵀ = ∑_β c_{αβ} X_{a,β}`, turns the twist `R` into `cᵀ R c`. -/
++theorem conj_magicRotBond {Q : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℝ}
++    {c : Matrix (Fin 3) (Fin 3) ℝ}
++    (hQ : ∀ a α, Q.map (↑) * Xc (a, α) * (Q.map (↑))ᴴ = ∑ β, (c α β : ℂ) • Xc (a, β))
++    (R : Matrix (Fin 3) (Fin 3) ℝ) :
++    (Q.map (↑) ⊗ₖ Q.map (↑)) * magicRotBond R * (Q.map (↑) ⊗ₖ Q.map (↑))ᴴ =
++      magicRotBond (cᵀ * R * c) := by
++  rw [magicRotBond, magicRotBond, Matrix.mul_neg, Matrix.neg_mul, Finset.mul_sum,
++    Finset.sum_mul]
++  congr 1
++  refine Finset.sum_congr rfl fun a _ ↦ ?_
++  simp only [Finset.mul_sum, Finset.sum_mul, Matrix.mul_smul, Matrix.smul_mul, kronecker_conj,
++    hQ, sum_kronecker_sum, Matrix.smul_kronecker, Matrix.kronecker_smul, Finset.smul_sum,
++    smul_smul]
++  simp only [Fin.sum_univ_three, mul_apply, transpose_apply, Complex.ofReal_add,
++    Complex.ofReal_mul]
++  module
++
++/-- `1` twist: the plain magic bond is the plain signed bond. -/
++theorem magicRotBond_one (Jperp : ℝ) :
++    magicRotBond 1 = signedBond (magic Jperp).C fun _ ↦ 1 := by
++  rw [magicRotBond, signedBond, Fintype.sum_prod_type]
++  congr 1
++  refine Finset.sum_congr rfl fun a _ ↦ Finset.sum_congr rfl fun α _ ↦ ?_
++  rw [Finset.sum_eq_single α (fun β _ h ↦ by simp [one_apply, Ne.symm h]) (by simp)]
++  simp [bondC, Xc, magic]
++
++/-- The `P` twist is the sign twist of the generic theorem. -/
++theorem magicRotBond_pRot (Jperp : ℝ) :
++    magicRotBond pRot = signedBond (magic Jperp).C (ladderA4 Jperp).sz := by
++  rw [magicRotBond, signedBond, Fintype.sum_prod_type]
++  congr 1
++  refine Finset.sum_congr rfl fun a _ ↦ Finset.sum_congr rfl fun α _ ↦ ?_
++  rw [Finset.sum_eq_single α (fun β _ h ↦ by
++      fin_cases α <;> fin_cases β <;> simp_all [pRot]) (by simp)]
++  rw [ladderA4_sz]
++  fin_cases α <;> simp [bondC, Xc, magic, pRot]
++
++/-- The cycle twist is the relabeling twist of the generic theorem. -/
++theorem magicRotBond_permRot (Jperp : ℝ) :
++    magicRotBond (permRot (finRotate 3)) = twistBond (magic Jperp).C (fun _ ↦ 1) labelCycle := by
++  rw [magicRotBond, twistBond, Fintype.sum_prod_type]
++  congr 1
++  refine Finset.sum_congr rfl fun a _ ↦ Finset.sum_congr rfl fun α _ ↦ ?_
++  rw [Finset.sum_eq_single (finRotate 3 α)
++    (fun β _ h ↦ by simp only [permRot, of_apply, h, ↓reduceIte, Complex.ofReal_zero, zero_smul])
++    (by simp)]
++  simp [bondC, Xc, magic, permRot, labelCycle]
++
++/-! ### The rotations -/
++
++/-- The rotation of the rung (magic basis) that carries the axis cycle of `cBasis`: on the
++triplet `e₁, e₂, e₃` it is a proper rotation, the singlet `e₄` is fixed. -/
++noncomputable def Qc : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℝ :=
++  rung !![-(√2 * √3 / 6), -(√2 / 2), -(√3 / 3), 0;
++          -(√2 * √3 / 6), √2 / 2, -(√3 / 3), 0;
++          √2 * √3 / 3, 0, -(√3 / 3), 0;
++          0, 0, 0, 1]
++
++set_option maxHeartbeats 4000000 in
++-- One simp set serves all entries; each entry uses only some of the root identities.
++set_option linter.unusedSimpArgs false in
++theorem Qc_transpose_mul_self : Qcᵀ * Qc = 1 := by
++  obtain ⟨ha, hb⟩ := sqrt_two_sq_and_sqrt_three_sq
++  generalize √2 = a at ha ⊢
++  generalize √3 = b at hb ⊢
++  ext ⟨p, q⟩ ⟨r, s⟩
++  fin_cases p <;> fin_cases q <;> fin_cases r <;> fin_cases s <;>
++    simp [Qc, rung, mul_apply, Fintype.sum_prod_type, finProdFinEquiv, Fin.sum_univ_two,
++      one_apply] <;> ring_nf <;> simp [ha, hb] <;> ring_nf
++
++set_option maxHeartbeats 8000000 in
++-- 6 generators × 16 entries with roots: entrywise `simp` is slow.
++set_option linter.unusedSimpArgs false in
++/-- Under `Qc` the generators transform with the coefficients `cBasis`. -/
++theorem Qc_X (α : Fin 2 × Fin 3) :
++    Qc * X α * Qcᵀ = ∑ β, cBasis α.2 β • X (α.1, β) := by
++  obtain ⟨ha, hb⟩ := sqrt_two_sq_and_sqrt_three_sq
++  have hb3 : √3 ^ 3 = 3 * √3 := by rw [pow_succ, hb]
++  obtain ⟨a', k⟩ := α
++  generalize √2 = a at ha ⊢
++  generalize √3 = b at hb hb3 ⊢
++  ext ⟨p, q⟩ ⟨r, s⟩
++  fin_cases a' <;> fin_cases k <;> fin_cases p <;> fin_cases q <;> fin_cases r <;> fin_cases s <;>
++    simp [Qc, X, X2, X2tab, cBasis, rung, mul_apply, Matrix.sum_apply, Fintype.sum_prod_type,
++      finProdFinEquiv, Fin.sum_univ_two, Fin.sum_univ_three] <;> ring_nf <;>
++    simp [ha, hb, hb3] <;> ring_nf
++
++set_option maxHeartbeats 4000000 in
++-- 16 entries with roots: entrywise `simp` is slow.
++set_option linter.unusedSimpArgs false in
++/-- `Qc` fixes the rung term. -/
++theorem Qc_rungO : Qc * rungO * Qcᵀ = rungO := by
++  obtain ⟨ha, hb⟩ := sqrt_two_sq_and_sqrt_three_sq
++  generalize √2 = a at ha ⊢
++  generalize √3 = b at hb ⊢
++  ext ⟨p, q⟩ ⟨r, s⟩
++  fin_cases p <;> fin_cases q <;> fin_cases r <;> fin_cases s <;>
++    simp [Qc, rungO, O4, rung, mul_apply, Fintype.sum_prod_type, finProdFinEquiv,
++      Fin.sum_univ_two, diagonal_apply] <;> ring_nf <;> simp [ha, hb] <;> ring_nf
++
++/-- The `π` rotation about `x` on the magic basis. -/
++def Qf : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℝ := rung (diagonal ![1, -1, 1, -1])
++
++theorem Qf_transpose_mul_self : Qfᵀ * Qf = 1 := by
++  ext ⟨p, q⟩ ⟨r, s⟩
++  fin_cases p <;> fin_cases q <;> fin_cases r <;> fin_cases s <;>
++    simp [Qf, rung, mul_apply, Fintype.sum_prod_type, finProdFinEquiv, Fin.sum_univ_two,
++      one_apply, diagonal_apply]
++
++set_option maxHeartbeats 4000000 in
++-- 6 generators × 16 entries: entrywise `simp` is slow.
++theorem Qf_X (α : Fin 2 × Fin 3) :
++    Qf * X α * Qfᵀ = ∑ β, flipX α.2 β • X (α.1, β) := by
++  obtain ⟨a', k⟩ := α
++  ext ⟨p, q⟩ ⟨r, s⟩
++  fin_cases a' <;> fin_cases k <;> fin_cases p <;> fin_cases q <;> fin_cases r <;> fin_cases s <;>
++    simp [Qf, X, X2, X2tab, flipX, rung, mul_apply, Matrix.sum_apply, Fintype.sum_prod_type,
++      finProdFinEquiv, Fin.sum_univ_two, Fin.sum_univ_three, diagonal_apply]
++
++theorem Qf_rungO : Qf * rungO * Qfᵀ = rungO := by
++  ext ⟨p, q⟩ ⟨r, s⟩
++  fin_cases p <;> fin_cases q <;> fin_cases r <;> fin_cases s <;>
++    simp [Qf, rungO, O4, rung, mul_apply, Fintype.sum_prod_type, finProdFinEquiv,
++      Fin.sum_univ_two, diagonal_apply]
++
++/-! ### Complexified rotations -/
++
++/-- A real `Q` with `Qᵀ Q = 1` complexifies to a unitary. -/
++theorem map_unitary {Q : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℝ} (hQ : Qᵀ * Q = 1) :
++    (Q.map (↑) : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ) * (Q.map (↑))ᴴ = 1 := by
++  have hQ' : Q * Qᵀ = 1 := mul_eq_one_comm.mp hQ
++  have h : (Q.map (↑) : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ)ᴴ =
++      Complex.ofRealHom.mapMatrix Qᵀ := by
++    ext i j; simp [conjTranspose_apply]
++  rw [h, show (Q.map (↑) : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ) =
++      Complex.ofRealHom.mapMatrix Q from rfl, ← map_mul, hQ', map_one]
++
++/-- The complexified conjugation of a real conjugation identity. -/
++theorem map_conj {Q A B : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℝ} (h : Q * A * Qᵀ = B) :
++    (Q.map (↑) : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ) * A.map (↑) * (Q.map (↑))ᴴ =
++      B.map (↑) := by
++  have e : (Q.map (↑) : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ)ᴴ =
++      Complex.ofRealHom.mapMatrix Qᵀ := by
++    ext i j; simp [conjTranspose_apply]
++  rw [e, show (Q.map (↑) : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ) =
++      Complex.ofRealHom.mapMatrix Q from rfl,
++    show (A.map (↑) : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ) =
++      Complex.ofRealHom.mapMatrix A from rfl, ← map_mul, ← map_mul, h]
++  rfl
++
++/-- The transformation law of the generators, complexified. -/
++theorem map_conj_X {Q : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℝ} {c : Matrix (Fin 3) (Fin 3) ℝ}
++    (h : ∀ α, Q * X α * Qᵀ = ∑ β, c α.2 β • X (α.1, β)) (a : Fin 2) (α : Fin 3) :
++    Q.map (↑) * Xc (a, α) * (Q.map (↑))ᴴ = ∑ β, (c α β : ℂ) • Xc (a, β) := by
++  rw [Xc, map_conj (h (a, α))]
++  ext i j
++  simp [Xc, Matrix.sum_apply]
++
++/-! ### The twisted partition functions -/
++
++/-- Conjugating a twisted ring with an on-site term by the same unitary on every site. -/
++theorem gibbsTrace_twisted_site_conj {d : Type} [Fintype d] [DecidableEq d] {L : ℕ}
++    (U : Matrix d d ℂ) (hU : Uᴴ * U = 1) (hL : L ≠ 1)
++    {B Bc B' Bc' : Matrix (d × d) (d × d) ℂ} {o o' : Matrix d d ℂ}
++    (hB : (U ⊗ₖ U)ᴴ * B * (U ⊗ₖ U) = B') (hBc : (U ⊗ₖ U)ᴴ * Bc * (U ⊗ₖ U) = Bc')
++    (ho : Uᴴ * o * U = o') (β : ℝ) :
++    gibbsTrace (twistedRingHamiltonian B' Bc' L + siteSum o' L) β =
++      gibbsTrace (twistedRingHamiltonian B Bc L + siteSum o L) β := by
++  have hUU : (piTensor fun _ : Fin L ↦ U)ᴴ * piTensor (fun _ : Fin L ↦ U) = 1 :=
++    piTensor_const_conjTranspose_mul_self U hU
++  have hsite : (piTensor fun _ : Fin L ↦ U)ᴴ * siteSum o L * piTensor (fun _ : Fin L ↦ U) =
++      siteSum o' L := by
++    rw [siteSum, siteSum, Finset.mul_sum, Finset.sum_mul]
++    refine Finset.sum_congr rfl fun j _ ↦ ?_
++    have h := conj_siteOp (fun _ : Fin L ↦ Uᴴ) (fun _ ↦ by rw [conjTranspose_conjTranspose, hU])
++      j o
++    simp only [conjTranspose_conjTranspose] at h
++    rw [conjTranspose_piTensor, h, ho]
++  rw [← conj_twistedRingHamiltonian U hU hL hB hBc, ← hsite, ← Matrix.add_mul, ← Matrix.mul_add,
++    gibbsTrace_conj _ _ hUU]
++
++/-- The physical twisted ladder in the magic basis. -/
++theorem physicalTwistedZ_eq_magic (Jperp : ℝ) (R : Matrix (Fin 3) (Fin 3) ℝ) {L : ℕ}
++    (hL : L ≠ 1) (β : ℝ) :
++    physicalTwistedZ Jperp R L β =
++      gibbsTrace (twistedRingHamiltonian (magicRotBond 1) (magicRotBond R) L +
++        siteSum ((magic Jperp).o.map (↑)) L) β :=
++  (gibbsTrace_twisted_site_conj V conjTranspose_mul_V hL (conj_legRotExchange 1)
++    (conj_legRotExchange R) (Vh_rung_V Jperp) β).symm
++
++/-- Rotating every rung by `Q` turns the magic `R`-twisted ring into the `cᵀ R c`-twisted one. -/
++theorem gibbsTrace_magic_rot {Q : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℝ}
++    {c : Matrix (Fin 3) (Fin 3) ℝ} (hQ : Qᵀ * Q = 1) (hc : cᵀ * c = 1)
++    (hX : ∀ α, Q * X α * Qᵀ = ∑ β, c α.2 β • X (α.1, β)) (hO : Q * rungO * Qᵀ = rungO)
++    (Jperp : ℝ) (R : Matrix (Fin 3) (Fin 3) ℝ) {L : ℕ} (hL : L ≠ 1) (β : ℝ) :
++    gibbsTrace (twistedRingHamiltonian (magicRotBond 1) (magicRotBond R) L +
++        siteSum ((magic Jperp).o.map (↑)) L) β =
++      gibbsTrace (twistedRingHamiltonian (magicRotBond 1) (magicRotBond (cᵀ * R * c)) L +
++        siteSum ((magic Jperp).o.map (↑)) L) β := by
++  set U : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ := (Q.map (↑))ᴴ
++  have hU : Uᴴ * U = 1 := by rw [conjTranspose_conjTranspose]; exact map_unitary hQ
++  have hcX := map_conj_X hX
++  have conjB (R' : Matrix (Fin 3) (Fin 3) ℝ) :
++      (U ⊗ₖ U)ᴴ * magicRotBond R' * (U ⊗ₖ U) = magicRotBond (cᵀ * R' * c) := by
++    rw [conjTranspose_kronecker, conjTranspose_conjTranspose, ← conjTranspose_kronecker]
++    exact conj_magicRotBond hcX R'
++  have h1 : cᵀ * 1 * c = 1 := by rw [Matrix.mul_one, hc]
++  have ho : Uᴴ * (magic Jperp).o.map (↑) * U = (magic Jperp).o.map (↑) := by
++    rw [conjTranspose_conjTranspose]
++    have : Q * (magic Jperp).o * Qᵀ = (magic Jperp).o := by
++      simp only [magic, Matrix.mul_smul, Matrix.smul_mul, hO]
++    exact map_conj this
++  have := gibbsTrace_twisted_site_conj U hU hL (conjB 1) (conjB R) ho β
++  rw [h1] at this
++  exact this.symm
++
++/-- **The `P`-twisted ladder** is the sign-twisted magic ring of the generic theorem. -/
++theorem physicalTwistedZ_pRot (Jperp : ℝ) {L : ℕ} (hL : L ≠ 1) (β : ℝ) :
++    physicalTwistedZ Jperp pRot L β =
++      SingleSite.partitionFunction (magic Jperp).C (magic Jperp).o L (ladderA4 Jperp).sz β := by
++  rw [physicalTwistedZ_eq_magic Jperp pRot hL, SingleSite.partitionFunction,
++    SingleSite.hamiltonian, magicRotBond_one Jperp, magicRotBond_pRot Jperp]
++
++/-- **The `C`-twisted ladder** (`2π/3` about `z`) is the cyclically relabeled magic ring of the
++generic theorem. -/
++theorem physicalTwistedZ_cRot (Jperp : ℝ) {L : ℕ} (hL : L ≠ 1) (β : ℝ) :
++    physicalTwistedZ Jperp cRot L β =
++      twistPartitionFunction (magic Jperp).C (magic Jperp).o L (fun _ ↦ 1) labelCycle β := by
++  rw [physicalTwistedZ_eq_magic Jperp cRot hL,
++    gibbsTrace_magic_rot Qc_transpose_mul_self cBasis_transpose_mul_self Qc_X Qc_rungO Jperp cRot
++      hL β, cBasis_conj_cRot, twistPartitionFunction, twistHamiltonian, magicRotBond_one Jperp,
++    magicRotBond_permRot Jperp]
++
++/-- **The twist by `C⁻¹`** gives the same partition function. -/
++theorem physicalTwistedZ_cRot_transpose (Jperp : ℝ) {L : ℕ} (hL : L ≠ 1) (β : ℝ) :
++    physicalTwistedZ Jperp cRotᵀ L β = physicalTwistedZ Jperp cRot L β := by
++  rw [physicalTwistedZ_eq_magic Jperp cRotᵀ hL, physicalTwistedZ_eq_magic Jperp cRot hL,
++    gibbsTrace_magic_rot Qf_transpose_mul_self flipX_transpose_mul_self Qf_X Qf_rungO Jperp cRot
++      hL β, flipX_conj_cRot]
++
++end CertifiedGaps.HeisenbergLadder.Magic
+diff --git a/code/models/heisenberg_ladder_isotropic/README.md b/code/models/heisenberg_ladder_isotropic/README.md
+new file mode 100644
+index 0000000..b737e55
+--- /dev/null
++++ b/code/models/heisenberg_ladder_isotropic/README.md
+@@ -0,0 +1,93 @@
++# Two-leg spin-½ Heisenberg ladder at the isotropic point $`J_\perp = 1`$
++
++**Result.** For the periodic two-leg spin-½ Heisenberg ladder with $`J_{\mathrm{leg}} = J_\perp = 1`$,
++every even ring of $L \ge 32$ rungs has a unique ground state and a spectral gap
++
++```math
++\Delta_L > 0.143552016 \qquad (\text{Lean chain: } \log(17.15473)/(99/5) \ge 0.143549188).
++```
++
++The numerical gap is $0.502(5)$ (Greven, Birgeneau, Wiese, PRL 77, 1865 (1996)). The seeds of
++four rungs used in [`heisenberg_ladder`](../heisenberg_ladder/) fail below
++$`J_\perp \approx 2.488`$; this directory reaches $`J_\perp = 1`$ with a different seed.
++
++**Lean.** Two theorems:
++
++- `CertifiedGaps.HeisenbergLadder.Magic.gap_of_inputs` (`code/lean/CertifiedGaps/Models/HeisenbergLadder{Magic,Sectors,Twisted,Seed,Gap}.lean`):
++  the gap for every even $L \ge 32$ from **only** (1) the nine trace enclosures `LadderTable` and
++  (2) one eigenvalue of the physical $H_{64}$ below $-64a$. The magic-basis form of the ladder, the
++  $A_4$ sector form of the twisted traces, the seed (the generic `LiftedSeed` with the data of
++  `ladderSeed`, checked by `decide`) and the doubling chain are all proved. Axioms: `propext`,
++  `Classical.choice`, `Quot.sound`.
++- `Leaderboard.Records.HeisenbergLadder.Jperp_1` (`Record.Seeded`, seed $(32, 99/5)$), the
++  leaderboard record, conditional on the two purity inequalities.
++
++**Paper.** T. Kmecl, *A uniform spectral gap for the isotropic two-leg spin-½ Heisenberg
++ladder* (2026), which proves every step in full. The seed adapts the moment-and-trial
++initialization of the OpenAI spin-1 preprint (Prop. seed60).
++
++## Method
++
++The spacetime bootstrap with seed $`(n_0, \beta) = (32, 99/5)`$, in the form of Lean's
++`LiftedSeed` ($q = 8$, $r = 2$, $k = qr = 16$, lift $\beta = (9/5)\,\beta_0$, $\beta_0 = 11$,
++shift $a = 115607/100000$ per rung):
++
++1. **Trace table.** Shifted traces $`e^{-\beta_0 a n}\,\mathrm{Tr}\, e^{-\beta_0 H_n(R)}`$ of the
++   ladder whose closing bond is rotated by $R = 1$, $R_z(\pi)$, $R_z(2\pi/3)$, on $n = 4, 6, 8$
++   rungs, enclosed and rounded outward to 12 decimals. In the magic basis of a rung the spatial
++   transfer matrix splits into three tetrahedral sectors $I, O, N$, whose moments are linear
++   combinations of the nine traces (proved in Lean: `sectorApprox_ladderTraces`).
++2. **Polynomial filters** $x^4 (x^2 - t)^2$ on the moments of orders 4, 6, 8 cap every spatial
++   eigenvalue in each sector; capped masses at order 8 bound the moments of orders 16 and 64.
++3. **Trial state**: a $\chi = 32$ uniform MPS with a two-rung cell gives
++   $`E_0(64)/64 \le -1.1560852342467`$, i.e. $`E_0(64) < -64a`$, which forces a dominant spatial
++   eigenvalue.
++4. Dominance, the bootstrap of thresholds, and the defects
++   $\varepsilon_{\mathrm s} = 0.01129392$, $\varepsilon_\tau = 0.02109618$; the gap is
++   `certified_gap_bound(εₛ, εₜ, 99/5)`.
++
++## What is rigorous
++
++- **Spectra.** $R = 1$: `verified_ring_spectrum` of `HeisenbergLadder.ladder_model(1)` (core
++  pipeline). Twists: `src/TwistedLadder.jl` moves the seam twist into a uniform gauge (every leg
++  hopping carries $e^{i\theta/n}$; translation invariant), splits by total $S^z$, momentum and
++  leg-exchange parity, encloses every block entry in interval arithmetic (`cospi`/`sinpi` of exact
++  rationals, as in `ring_blocks`), and passes the Float64 center with an exact Frobenius bound on
++  the entry errors to the core `verified_eigen`. **Trusted base:** the IEEE binary64 model of
++  `VerifiedSpectra`, IntervalArithmetic.jl, the exact symmetry reduction, and the gauge identity
++  between the seam twist (Lean's `physicalTwisted`) and the uniform gauge. Cross-checks: at
++  $\theta = 0$ the twisted builder reproduces the core spectra; every spectrum satisfies the exact
++  moment identities $\mathrm{Tr}\,H = 0$, $\mathrm{Tr}\,H^2 = 9n\,4^n/16$ (count, missing or
++  duplicated blocks); `check.jl --full` builds Lean's seam-twisted Hamiltonians entry by entry at
++  $n = 4, 6$ (no gauge change, no blocks) and finds their traces inside the table.
++- **Trial energy.** `src/TrialEnergy.jl`: the tensors (`results/mps_A.f64`, `mps_B.f64`, raw
++  little-endian doubles, SHA-256 in the certificate) are exact dyadic rationals, converted exactly
++  to Arb balls (Nemo, 128 bits); transfer-matrix powers and traces in ball arithmetic. Both norm
++  balls are checked positive.
++- **Seed.** `src/LiftedSeedData.jl` checks every condition of the Lean `LiftedSeed.Valid` in exact
++  rationals (Lean checks them again by `decide`); `check.jl` verifies that
++  `Models/HeisenbergLadderSeed.lean` carries exactly the certified table and seed data.
++- **RP and frame.** Reused exactly from [`heisenberg_ladder`](../heisenberg_ladder/) at
++  $`J_\perp = 1`$ (`ladder_rp`, `check_frame`).
++
++## Reproduce
++
++```sh
++OPENBLAS_NUM_THREADS=1 julia --project=code/julia code/models/heisenberg_ladder_isotropic/check.jl          # ~20 s
++OPENBLAS_NUM_THREADS=1 julia --project=code/julia code/models/heisenberg_ladder_isotropic/check.jl --full   # ~5 min
++OPENBLAS_NUM_THREADS=1 julia --project=code/julia code/models/heisenberg_ladder_isotropic/certify.jl        # ~2.5 min
++lake build CertifiedGaps.Models.HeisenbergLadderGap
++```
++
++The fast check re-derives the hashes, RP and frame identities, the seed from the stored table, the
++gap, and the Lean data. `--full` recomputes the nine spectra and the trial energy and requires each
++fresh enclosure strictly inside its table interval; it then checks the table against Lean's twisted
++ladders built densely at $n = 4, 6$ and the trial formula against the literal MPS vector (built
++from the tensors and multiplied by Lean's ladder) at $L = 4, 6$, both in floating point.
++
++## Files
++
++- `src/IsotropicLadder.jl`: parameters, `produce`, `check`.
++- `src/TwistedLadder.jl`, `src/TrialEnergy.jl`, `src/LiftedSeedData.jl`: the three steps above.
++- `results/certificate_J1.json`: table, raw enclosures, trial bound, seed data, defects, gap
++  bound, the Lean data lines and source hashes.
+diff --git a/code/models/heisenberg_ladder_isotropic/certify.jl b/code/models/heisenberg_ladder_isotropic/certify.jl
+new file mode 100644
+index 0000000..a201f83
+--- /dev/null
++++ b/code/models/heisenberg_ladder_isotropic/certify.jl
+@@ -0,0 +1,7 @@
++# Produce results/certificate_J1.json from fresh verified spectra and a fresh trial evaluation
++# (about 3 minutes):
++#
++#     OPENBLAS_NUM_THREADS=1 julia --project=code/julia \
++#         code/models/heisenberg_ladder_isotropic/certify.jl
++include(joinpath(@__DIR__, "src", "IsotropicLadder.jl"))
++IsotropicLadder.produce()
+diff --git a/code/models/heisenberg_ladder_isotropic/check.jl b/code/models/heisenberg_ladder_isotropic/check.jl
+new file mode 100644
+index 0000000..0e4807d
+--- /dev/null
++++ b/code/models/heisenberg_ladder_isotropic/check.jl
+@@ -0,0 +1,16 @@
++# Verify results/certificate_J1.json; throws on any mismatch.
++#
++#     OPENBLAS_NUM_THREADS=1 julia --project=code/julia \
++#         code/models/heisenberg_ladder_isotropic/check.jl          # fast: no spectra
++#     ... check.jl --full                                            # recomputes everything
++#
++# The fast check re-derives the source and tensor hashes, the exact RP and frame identities at
++# J⊥ = 1, the seed defects from the stored partition-function enclosures and trial bound (every
++# step after the enclosures in exact rationals), and the gap with `certified_gap_bound`.
++# `--full` also recomputes the nine verified spectra (checking Tr H = 0 and Tr H² = 9n·4ⁿ/16 on
++# each) and the 64-rung trial energy, requires every fresh enclosure strictly inside the stored
++# table and the trial bound below -a, and cross-checks in floating point: the table against Lean's
++# twisted ladders built entry by entry at n = 4, 6, and the trial formula against the literal MPS
++# vector at L = 4, 6.
++include(joinpath(@__DIR__, "src", "IsotropicLadder.jl"))
++IsotropicLadder.check(; full = "--full" in ARGS)
+diff --git a/code/models/heisenberg_ladder_isotropic/results b/code/models/heisenberg_ladder_isotropic/results
+new file mode 120000
+index 0000000..f141afa
+--- /dev/null
++++ b/code/models/heisenberg_ladder_isotropic/results
+@@ -0,0 +1 @@
++../../../data/models/heisenberg_ladder_isotropic
+\ No newline at end of file
+diff --git a/code/models/heisenberg_ladder_isotropic/src/IsotropicLadder.jl b/code/models/heisenberg_ladder_isotropic/src/IsotropicLadder.jl
+new file mode 100644
+index 0000000..b1718ed
+--- /dev/null
++++ b/code/models/heisenberg_ladder_isotropic/src/IsotropicLadder.jl
+@@ -0,0 +1,350 @@
++"""
++    IsotropicLadder
++
++Gap certificate for the periodic two-leg spin-½ Heisenberg ladder at the isotropic point
++J_leg = J⊥ = 1, from the moment-and-trial seed at (n₀, β) = (32, 99/5) (Kmecl, "A uniform spectral
++gap for the isotropic two-leg spin-½ Heisenberg ladder", 2026; the seed adapts the OpenAI spin-1
++initialization, in the form of the Lean `LiftedSeed`):
++
++1. Rigorous spectra of H_n(R) for n ∈ {4, 6, 8} and closing-bond rotations R ∈ {1, R_z(π),
++   R_z(2π/3)} at b₀ = 11: R = 1 by the core pipeline (`verified_ring_spectrum` of
++   `HeisenbergLadder.ladder_model(1)`); the twists by `TwistedLadder` (uniform-gauge blocks,
++   entries in interval arithmetic) and the core `verified_eigen`. Their shifted traces, rounded
++   outward to 12 decimals, are the trace table of the Lean hypothesis `LadderTable`.
++2. The trial bound E₀(64) < −64a from a χ = 32 MPS (`TrialEnergy`, Arb ball arithmetic): the Lean
++   hypothesis on `physicalSpectrum 1 64`.
++3. The `LiftedSeed` data (`LiftedSeedData`: every condition of the Lean `LiftedSeed.Valid` in exact
++   rationals), the seed defects, and the gap from the core `certified_gap_bound`.
++
++The Lean theorem `CertifiedGaps.HeisenbergLadder.Magic.gap_of_inputs` derives the gap from exactly
++the table and the trial bound certified here; `check` verifies that the data in
++`Models/HeisenbergLadderSeed.lean` are the certified ones. The reflection-positivity and frame
++identities are those of the J⊥-ladder model (`HeisenbergLadder.ladder_rp`, `check_frame`).
++"""
++module IsotropicLadder
++
++using CertifiedGaps, LinearAlgebra, SparseArrays, IntervalArithmetic, Dates
++import Nemo
++using CertifiedGaps.VerifiedSpectra, CertifiedGaps.RingModels
++using CertifiedGaps.Recurrence: certified_gap_bound
++using CertifiedGaps.Results: write_result, read_result, sha256_file
++using CertifiedGaps.ExactArithmetic: parse_rational
++
++const BASE = normpath(joinpath(@__DIR__, ".."))
++const ROOT = normpath(joinpath(BASE, "..", "..", ".."))
++const LADDER = normpath(joinpath(BASE, "..", "heisenberg_ladder", "src", "HeisenbergLadder.jl"))
++include(LADDER)
++include("TwistedLadder.jl")
++include("TrialEnergy.jl")
++include("LiftedSeedData.jl")
++using .HeisenbergLadder, .TwistedLadder, .TrialEnergy, .LiftedSeedData
++
++__init__() = BLAS.set_num_threads(1)
++
++const Q = Rational{BigInt}
++const FORMAT = "CertifiedGaps isotropic ladder lifted seed v2"
++const CERT = joinpath(BASE, "results", "certificate_J1.json")
++const MPS = (joinpath(BASE, "results", "mps_A.f64"), joinpath(BASE, "results", "mps_B.f64"))
++const LEAN_SEED = joinpath(ROOT, "code", "lean", "CertifiedGaps", "Models", "HeisenbergLadderSeed.lean")
++
++# The seed (Lean: `ladderSeed`).
++const A_SHIFT = Q(115607, 100000)               # κ, the energy shift per rung
++const B0 = Q(11)                                # β₀ of the table
++const QM, RM, JL, LL = 8, 2, 5, 9               # masses at order 8, k = q r = 16, lift β = (9/5) β₀
++const K = QM * RM                               # n₀ = 2k = 32, trial ring 4k = 64
++const BETA = Q(LL, JL) * B0                     # 99/5
++const FILTERS = Dict(1 => (2, Q[-7//100, 0, 1], Q(100121, 100000)),   # x⁴ (x² - t)², cap v
++    2 => (2, Q[-1//20, 0, 1], Q(10399, 20000)), 3 => (2, Q[-11//100, 0, 1], Q(38697, 50000)))
++const TABLE_DIGITS = 12
++const TWISTS = Dict("P" => Q(1), "C" => Q(2, 3))   # θ/π: R_z(π), R_z(2π/3)
++const GIDX = Dict("1" => 1, "P" => 2, "C" => 3)
++
++str(q::Q) = string(numerator(q), "//", denominator(q))
++qparse(s) = parse_rational(string(s))
++
++"Enclosures of Z_n(b₀, R) = Tr e^{−b₀(H_n(R) + a n)} from fresh verified spectra."
++function partition_functions(; progress = false)
++    Z = Dict{Tuple{Int,String},Interval{Float64}}()
++    info = Dict{String,Any}()
++    model = HeisenbergLadder.ladder_model(1)
++    for n in (4, 6, 8)
++        specs = Dict("1" => verified_ring_spectrum(model, n))
++        for (g, θ) in TWISTS
++            specs[g] = TwistedLadder.twisted_spectrum(n, θ)
++        end
++        for (g, sp) in specs
++            states = sum(s.multiplicity * length(s.centers) for s in sp)
++            states == 4^n || error("spectrum of H_$n($g) has $states states, expected $(4^n)")
++            check_moments(sp, n) || error("spectrum of H_$n($g) violates Tr H = 0 or Tr H² = 9n 4ⁿ/16")
++            Z[(n, g)] = exp(shifted_log_partition(sp, B0, -A_SHIFT * n))
++            info["$(n)_$g"] = Dict("max_radius" => maximum(Float64(s.radius) for s in sp),
++                "largest_block" => maximum(length(s.centers) for s in sp), "blocks" => length(sp))
++            progress && println("Z_$n(b₀, $g) ∈ ", Z[(n, g)])
++        end
++    end
++    return Z, info
++end
++
++"""
++Exact moment identities of every twisted ring, independent of the twist R (each bond is
++`∑ R_{αβ} S^α ⊗ S^β` with R orthogonal, distinct bonds are trace-orthogonal, and there are 3n bonds):
++`Tr H_n(R) = 0` and `Tr H_n(R)² = 9n·4ⁿ/16`. Checked in exact rationals on the enclosures
++(centers are dyadic, so `|λ - c| ≤ r` gives `|Σλ - Σc| ≤ Nr` and `|λ² - c²| ≤ 2|c|r + r²`).
++Catches a missing, duplicated or mis-weighted block; it does not see the twist angle.
++"""
++function check_moments(sp, n)
++    s1, s2, e1, e2 = Q(0), Q(0), Q(0), Q(0)
++    for b in sp
++        r = Q(b.radius)
++        for c in b.centers
++            cq = Q(c)
++            s1 += b.multiplicity * cq
++            s2 += b.multiplicity * cq^2
++            e1 += b.multiplicity * r
++            e2 += b.multiplicity * (2abs(cq) * r + r^2)
++        end
++    end
++    return abs(s1) <= e1 && abs(s2 - Q(9n * 4^n, 16)) <= e2
++end
++
++"The trace table: the enclosures rounded outward to `TABLE_DIGITS` decimals (exact)."
++table_from(Z) = Dict((n, GIDX[g]) => (LiftedSeedData.rdown(Q(inf(z)), TABLE_DIGITS),
++    LiftedSeedData.rup(Q(sup(z)), TABLE_DIGITS)) for ((n, g), z) in Z)
++
++"Trial energy per rung at L = 4k (Arb ball), the two norm balls, and an exact upper bound."
++function trial_bound()
++    e, nin, nout = TrialEnergy.energy_per_rung(MPS..., 4K)
++    (Nemo.is_positive(nin) && Nemo.is_positive(nout)) || error("trial norm balls are not positive")
++    up = Q(round(BigInt, Float64(e) * 1e15) - 1, 10^15)
++    while !(Nemo.parent(e)(Nemo.QQ(numerator(up), denominator(up))) > e)
++        up += Q(1, 10^15)
++    end
++    return (; ball = string(e), upper = up, norm_in = string(nin), norm_out = string(nout))
++end
++
++"The seed data from a table; throws unless every `LiftedSeed.Valid` condition holds."
++function seed_from(T)
++    S, fails = LiftedSeedData.build(T; filters = FILTERS, q = QM, r = RM, j = JL, l = LL)
++    isempty(fails) || error("LiftedSeed conditions fail: $fails")
++    return S
++end
++
++"The Lean literal `me-k` of a terminating decimal."
++function lit(x::Q)
++    k, y = 0, x
++    while denominator(y) != 1
++        y *= 10; k += 1; k > 60 && error("not a decimal: $x")
++    end
++    return k == 0 ? string(numerator(y)) : string(numerator(y), "e-", k)
++end
++
++"The data lines of `Models/HeisenbergLadderSeed.lean` for a table and seed (whitespace-free)."
++function lean_lines(T, S)
++    rows(sel) = "[" * join(["[" * join([lit(T[(n, g)][sel]) for g in 1:3], ",") * "]"
++                            for n in (4, 6, 8)], ",") * "]"
++    return ["deftableLoRows:List(Listℚ):=" * rows(1), "deftableHiRows:List(Listℚ):=" * rows(2),
++        "mass:=![" * join(lit.(S.masses), ",") * "]", "D:=" * lit(S.D), "E:=" * lit(S.E),
++        "tau:=" * lit(S.τ), "tau0:=" * lit(S.τ0), "t₀:=" * lit(S.t0),
++        "steps:=[" * join(lit.(S.steps), ",") * "]", "Rq:=" * lit(S.Rq),
++        "spatialDefect:=" * lit(S.εs), "thermalDefect:=" * lit(S.εt)]
++end
++
++"Every data line is in the Lean file (whitespace ignored)."
++function check_lean(T, S)
++    src = replace(read(LEAN_SEED, String), r"\s+" => "")
++    for l in lean_lines(T, S)
++        occursin(l, src) || error("Lean seed file does not contain `$l`")
++    end
++    return true
++end
++
++"RP identity and frame identities of the J⊥ = 1 ladder (exact)."
++function check_model()
++    model = HeisenbergLadder.ladder_model(1)
++    verify_rp(model, HeisenbergLadder.ladder_rp(model)) || error("RP identity fails")
++    HeisenbergLadder.check_frame(1)
++    return true
++end
++
++sources() = Dict(f => sha256_file(joinpath(BASE, f)) for f in
++    ("src/IsotropicLadder.jl", "src/TwistedLadder.jl", "src/TrialEnergy.jl",
++     "src/LiftedSeedData.jl", "check.jl", "certify.jl"))
++
++# Lean's spin matrices `spinHalf` and `legS` (leg 1 is the left tensor factor), as Float64.
++const SPIN = [ComplexF64[0 0.5; 0.5 0], ComplexF64[0 -0.5im; 0.5im 0], ComplexF64[0.5 0; 0 -0.5]]
++const E2 = Matrix{ComplexF64}(I, 2, 2)
++lean_legS(a, α) = a == 1 ? kron(SPIN[α], E2) : kron(E2, SPIN[α])
++
++"`A` on rung `j` of an `n`-rung ring (rung 1 is the leftmost tensor factor), sparse."
++on_rung(A, j, n) = reduce(kron, [sparse(i == j ? A : Matrix{ComplexF64}(I, 4, 4)) for i in 1:n])
++
++"""
++Lean's `physicalTwisted 1 R n` written out from its definition, with no change of gauge and no
++symmetry blocks: leg bonds `∑_a ∑_α S^α_{a,j} S^α_{a,j+1}`, the closing bond `n → 1` with
++`∑_a ∑_{αβ} R_{αβ} S^α_{a,n} S^β_{a,1}`, and the rung terms `S_{1,j} · S_{2,j}`.
++"""
++function lean_twisted(n, R)
++    H = spzeros(ComplexF64, 4^n, 4^n)
++    for j in 1:n, a in 1:2, α in 1:3, β in 1:3
++        k = j % n + 1
++        w = j < n ? (α == β ? 1.0 : 0.0) : R[α, β]
++        iszero(w) || (H += w * on_rung(lean_legS(a, α), j, n) * on_rung(lean_legS(a, β), k, n))
++    end
++    rung = sum(kron(SPIN[α], SPIN[α]) for α in 1:3)
++    for j in 1:n
++        H += on_rung(rung, j, n)
++    end
++    return H
++end
++
++const C3 = sqrt(3) / 2
++const LEAN_ROTS = Dict(1 => Matrix(1.0I, 3, 3), 2 => [-1.0 0 0; 0 -1 0; 0 0 1],
++    3 => [-0.5 -C3 0; C3 -0.5 0; 0 0 1])           # 1, pRot, cRot
++
++"""
++Dense floating-point cross-check (not part of the proof): the shifted traces
++`e^{-b₀an} Tr e^{-b₀ H}` of Lean's twisted ladders built entry by entry (`lean_twisted`), at
++`n = 4` (256×256) and `n = 6` (4096×4096). They must lie inside the table, which ties the
++uniform-gauge block computation of `TwistedLadder` to the Lean definition.
++"""
++function seam_traces(n)
++    out = Dict{Int,Float64}()
++    for (g, R) in LEAN_ROTS
++        ev = eigvals(Hermitian(Matrix(lean_twisted(n, R))))
++        out[g] = sum(exp.(-Float64(B0) .* (ev .+ Float64(A_SHIFT) * n)))
++    end
++    return out
++end
++
++"""
++Floating-point cross-check (not part of the proof) of the trial-energy formula of `TrialEnergy`:
++at `L = 4, 6` build the vector `ψ_L` literally from the MPS tensors and compute its Rayleigh
++quotient with Lean's ladder (`lean_twisted(L, 1)`). Returns the largest deviation per rung.
++"""
++function trial_crosscheck()
++    A, B = TrialEnergy.read_tensor(MPS[1]), TrialEnergy.read_tensor(MPS[2])
++    dev = 0.0
++    for L in (4, 6)
++        v = zeros(4^L)
++        for idx in 0:4^L-1
++            d = reverse(digits(idx; base = 4, pad = L))
++            M = Matrix(1.0I, size(A, 1), size(A, 1))
++            for (j, σ) in enumerate(d)
++                M = M * (isodd(j) ? A[:, σ+1, :] : B[:, σ+1, :])
++            end
++            v[idx+1] = tr(M)
++        end
++        rq = real(dot(v, lean_twisted(L, LEAN_ROTS[1]) * v)) / dot(v, v) / L
++        e, _, _ = TrialEnergy.energy_per_rung(MPS..., L)
++        dev = max(dev, abs(rq - Float64(e)))
++    end
++    return dev
++end
++
++"Produce results/certificate_J1.json from fresh verified spectra and a fresh trial evaluation."
++function produce(; progress = true)
++    check_model()
++    t = @elapsed (Z, info) = partition_functions(; progress)
++    T = table_from(Z)
++    tt = @elapsed tr = trial_bound()
++    tr.upper < -A_SHIFT || error("trial bound $(Float64(tr.upper)) is not below -a")
++    S = seed_from(T)
++    g = certified_gap_bound(S.εs, S.εt, BETA)
++    g.bound === nothing && error("certified_gap_bound failed")
++    data = Dict{String,Any}(
++        "format" => FORMAT,
++        "claim" => "every even ring length L >= n0 = 32 rungs has a unique ground state and spectral gap > gap_lower_bound",
++        "J" => "1",
++        "params" => Dict("J" => "1"),
++        "seed" => Dict("n0" => 2K, "beta0" => str(BETA), "eps_s" => str(S.εs), "eps_t" => str(S.εt),
++            "gap_lower_bound" => str(Q(g.bound))),
++        "gap_lower_bound" => str(Q(g.bound)),
++        "gap_lower_bound_decimal" => g.bound,
++        "lean" => Dict("theorem" => "CertifiedGaps.HeisenbergLadder.Magic.gap_of_inputs",
++            "seed_file" => "code/lean/CertifiedGaps/Models/HeisenbergLadderSeed.lean",
++            "data_lines" => lean_lines(T, S)),
++        "inputs" => Dict(
++            "shift_a" => str(A_SHIFT), "b0" => str(B0), "q" => QM, "r" => RM, "lift" => "$LL/$JL",
++            "filters" => Dict(string(s) => [f[1], str.(f[2]), str(f[3])] for (s, f) in FILTERS),
++            "partition_functions" => Dict("$(n)_$g" => [str(Q(inf(z))), str(Q(sup(z)))] for ((n, g), z) in Z),
++            "table" => Dict("$(n)_$g" => str.(collect(T[(n, gi)])) for n in (4, 6, 8) for (g, gi) in GIDX),
++            "spectra" => info,
++            "trial" => Dict("L" => 4K, "energy_per_rung_ball" => tr.ball,
++                "energy_per_rung_upper" => str(tr.upper), "norm_in" => tr.norm_in, "norm_out" => tr.norm_out,
++                "mps_sha256" => [sha256_file(p) for p in MPS])),
++        "derived" => Dict("masses" => str.(S.masses), "D" => str(S.D), "E" => str(S.E), "tau" => str(S.τ),
++            "tau0" => str(S.τ0), "t0" => str(S.t0), "steps" => str.(S.steps), "Rq" => str(S.Rq)),
++        "metadata" => Dict("source_sha256" => sources(), "julia" => string(VERSION),
++            "blas_threads" => BLAS.get_num_threads(), "seconds_spectra" => t, "seconds_trial" => tt,
++            "created_utc" => string(now(UTC)), "certified" => true))
++    write_result(CERT, data)
++    progress && println("wrote $CERT: gap > $(g.bound) for even L ≥ $(2K)")
++    progress && println("Lean data lines:\n  ", join(lean_lines(T, S), "\n  "))
++    return data
++end
++
++"""
++    check(; full = false)
++
++Fast (seconds): hashes, RP and frame identities, the seed from the stored table (exact; every
++`LiftedSeed.Valid` condition), the gap from `certified_gap_bound`, and that the Lean seed file
++carries exactly these data. `full`: also recomputes the nine spectra and the trial energy
++(about 6 minutes), requires every fresh enclosure strictly inside its table interval with the exact
++moment identities, and the fresh trial bound below `-a`; then, in floating point, cross-checks the
++table against Lean's twisted ladders built entry by entry at n = 4, 6, and the trial formula against
++the literal MPS vector at L = 4, 6.
++"""
++function check(; full = false)
++    d = read_result(CERT, Dict{String,Any})
++    d["format"] == FORMAT || error("unknown format")
++    for (f, h) in d["metadata"]["source_sha256"]
++        f in ("check.jl", "certify.jl") && continue
++        sha256_file(joinpath(BASE, f)) == h || error("source $f changed since the certificate was made")
++    end
++    [sha256_file(p) for p in MPS] == d["inputs"]["trial"]["mps_sha256"] || error("MPS tensors changed")
++    check_model()
++    T = Dict{Tuple{Int,Int},Tuple{Q,Q}}()
++    for (key, (lo, hi)) in d["inputs"]["table"]
++        n, g = split(key, "_")
++        T[(parse(Int, n), GIDX[g])] = (qparse(lo), qparse(hi))
++    end
++    eup = qparse(d["inputs"]["trial"]["energy_per_rung_upper"])
++    eup < -A_SHIFT || error("stored trial bound is not below -a")
++    S = seed_from(T)
++    (S.εs == qparse(d["seed"]["eps_s"]) && S.εt == qparse(d["seed"]["eps_t"])) ||
++        error("seed defects differ from the certificate")
++    g = certified_gap_bound(S.εs, S.εt, BETA)
++    Q(g.bound) == qparse(d["gap_lower_bound"]) || error("gap bound differs from the certificate")
++    lean_lines(T, S) == d["lean"]["data_lines"] || error("stored Lean data lines differ")
++    check_lean(T, S)
++    println("PASS (fast): hashes, RP and frame identities at J⊥ = 1, LiftedSeed.Valid for the table, ",
++        "seed (32, 99/5) with εₛ = ", Float64(S.εs), ", εₜ = ", Float64(S.εt), ", gap > ", g.bound,
++        " for even L ≥ 32; the Lean seed file carries these data")
++    if full
++        Zf, _ = partition_functions()
++        for ((n, gname), z) in Zf
++            lo, hi = T[(n, GIDX[gname])]
++            (lo < Q(inf(z)) && Q(sup(z)) < hi) ||
++                error("fresh Z_$n($gname) = [$(inf(z)), $(sup(z))] is not strictly inside the table")
++        end
++        tr = trial_bound()
++        tr.upper < -A_SHIFT || error("fresh trial bound is not below -a")
++        for n in (4, 6)
++            seam = seam_traces(n)
++            for g in 1:3
++                lo, hi = T[(n, g)]
++                (lo < Q(seam[g]) < hi) ||
++                    error("dense Lean-form trace at n = $n, twist $g, is outside the table")
++            end
++        end
++        dev = trial_crosscheck()
++        dev < 1e-10 || error("trial formula and literal MPS vector disagree by $dev per rung")
++        println("PASS (full): nine fresh enclosures strictly inside the table, each with Tr H = 0 and ",
++            "Tr H² = 9n·4ⁿ/16; fresh trial energy ", tr.ball, " per rung at L = 64; dense Lean-form ",
++            "traces at n = 4, 6 inside the table; trial formula = literal-vector energy at L = 4, 6 ",
++            "(deviation $dev)")
++    end
++    return true
++end
++
++end
+diff --git a/code/models/heisenberg_ladder_isotropic/src/LiftedSeedData.jl b/code/models/heisenberg_ladder_isotropic/src/LiftedSeedData.jl
+new file mode 100644
+index 0000000..3c01183
+--- /dev/null
++++ b/code/models/heisenberg_ladder_isotropic/src/LiftedSeedData.jl
+@@ -0,0 +1,127 @@
++# The `LiftedSeed` data of the isotropic ladder (Lean: Models/HeisenbergLadderSeed.lean), checked
++# in exact rationals against exactly the conditions of `LiftedSeed.Valid` (Seed/LiftedSeed.lean),
++# so that the kernel `decide` in Lean cannot fail on data this module accepts.
++module LiftedSeedData
++
++const Q = Rational{BigInt}
++
++# --- rounding to short decimals -------------------------------------------------------------
++function rup(x::Q, d::Int)       # smallest multiple of 10^-d ≥ x
++    s = big(10)^d
++    return Q(cld(numerator(x) * s, denominator(x)), s)
++end
++rdown(x::Q, d::Int) = -rup(-x, d)
++
++# --- ion scheme (Seed/Scheme.lean) ----------------------------------------------------------
++const INV = [Q[1//12, 3//12, 8//12], Q[1//12, 3//12, -4//12], Q[1//4, -1//4, 0]]
++const MULT = [1, 2, 3]
++
++"termBound a lo hi: an upper bound on a·M from lo ≤ M ≤ hi (Lean: termBound)."
++function termBound(a::Q, lo, hi)
++    a == 0 && return Q(0)
++    return a > 0 ? (hi === nothing ? nothing : a * hi) : (lo === nothing ? nothing : a * lo)
++end
++function linBound(w, lo, hi)
++    s = Q(0)
++    for g in 1:3
++        t = termBound(w[g], lo[g], hi[g]); t === nothing && return nothing; s += t
++    end
++    return s
++end
++hiS(T, s, n) = haskey(T, (n, 1)) ? linBound(INV[s], [T[(n, g)][1] for g in 1:3], [T[(n, g)][2] for g in 1:3]) : nothing
++function loS(T, s, n)
++    haskey(T, (n, 1)) || return nothing
++    b = linBound(-INV[s], [T[(n, g)][1] for g in 1:3], [T[(n, g)][2] for g in 1:3])
++    return b === nothing ? nothing : -b
++end
++
++# --- polynomials as coefficient lists (Transfer/PolynomialFilter.lean) ----------------------
++polymul(p, q) = (r = zeros(Q, length(p) + length(q) - 1);
++    for i in eachindex(p), j in eachindex(q); r[i+j-1] += p[i] * q[j]; end; r)
++filterPoly(a, q) = vcat(zeros(Q, 2a), polymul(q, q))
++evalp(p, x) = sum(p[k] * x^(k - 1) for k in eachindex(p))
++"Taylor coefficients of p at v."
++function shiftp(p, v)
++    n = length(p); r = zeros(Q, n)
++    for k in 0:n-1, j in k:n-1
++        r[k+1] += p[j+1] * binomial(big(j), big(k)) * v^(j - k)
++    end
++    r
++end
++reflectp(p) = [isodd(k - 1) ? -p[k] : p[k] for k in eachindex(p)]
++raycheck(p, v, B) = (sp = shiftp(p, v); B < sp[1] && all(c -> c >= 0, sp[2:end]))
++capcheck(p, v, B) = raycheck(p, v, B) && raycheck(reflectp(p), v, B)
++function pairingBound(p, lo, hi)      # lo/hi : k -> moment bound at length k (k = 0, 1, …)
++    s = Q(0)
++    for k in eachindex(p)
++        t = termBound(p[k], lo(k - 1), hi(k - 1)); t === nothing && return nothing; s += t
++    end
++    s
++end
++
++# --- LiftedSeed (Seed/Dominant.lean, Seed/LiftedSeed.lean) ----------------------------------
++sectorBound(mass, cap, q, r) = mass <= cap^q ? mass^r : (cap^q)^r + (mass - cap^q)^r
++traceBound(M, C, q, r) = sum(MULT[s] * sectorBound(M[s], C[s], q, r) for s in 1:3)
++twistBound(M, C, q, r) = sectorBound(M[1], C[1], q, r) + 2 * sectorBound(M[2], C[2], q, r)
++polyQ(D, t, x, y) = x^2 + y^2 / 2 + (D - t - x - y)^2 / 3
++restBound(D, τ, τ0, t) = max(max(polyQ(D, t, Q(0), Q(0)), polyQ(D, t, τ - t, Q(0))),
++    max(polyQ(D, t, τ - t, τ0 - τ), polyQ(D, t, Q(0), τ0 - t)))
++function bootchain(D, τ, τ0, t, steps)
++    for t′ in steps
++        t′^4 + restBound(D, τ, τ0, t)^2 < 1 || return false
++        t = t′
++    end
++    true
++end
++nthroot_up(x::Q, n::Int, d) = (y = rup(Q(BigFloat(x)^(1 / big(n))), d); while y^n < x; y += Q(1, big(10)^d); end;
++    while (y - Q(1, big(10)^d))^n >= x; y -= Q(1, big(10)^d); end; y)
++
++"""
++Build the data from a table T[(n, g)] = (lo, hi) (exact) and check every condition.
++filters[s] = (a, qcoeffs, cap). Returns a NamedTuple and a Vector of failures.
++"""
++function build(T; filters, q, r, j, l, d = 8)
++    fails = String[]
++    chk(c, m) = (c || push!(fails, m))
++    lengths = sort(unique(n for (n, _) in keys(T)))
++    for s in 1:3
++        a, qc, v = filters[s]
++        p = filterPoly(a, qc)
++        B = pairingBound(p, k -> loS(T, s, k), k -> hiS(T, s, k))
++        chk(B !== nothing && capcheck(p, v, B), "filter $s")
++    end
++    caps = [filters[s][3] for s in 1:3]
++    masses = [rup(hiS(T, s, q), 12) for s in 1:3]
++    chk(iseven(q) && r >= 1 && 1 <= j <= l, "shape")
++    chk(all(masses[s] >= 0 && masses[s] <= 2 * caps[s]^q for s in 1:3), "one bar")
++    m, p = traceBound(masses, caps, q, r), twistBound(masses, caps, q, r)
++    D = nthroot_up(m^l, j, d); D^j > m^l || (D += Q(1, big(10)^d))
++    E = nthroot_up(p^l, j, d); E^j > p^l || (E += Q(1, big(10)^d))
++    chk(m^l < D^j && p^l < E^j, "lift")
++    τ, τ0 = rup((D + 11E) / 12, d), rup((D + 3E) / 4, d)
++    # t₀ ≤ D^{-1/3} with D t₀³ < 1 and D ≤ 2 t₀
++    t0 = rdown(Q(BigFloat(D)^(-1 / big(3))), d)
++    while !(D * t0^3 < 1); t0 -= Q(1, big(10)^d); end
++    chk(D <= 2t0, "D ≤ 2t₀")
++    steps = Q[]; t = t0
++    for _ in 1:10
++        R = restBound(D, τ, τ0, t)
++        nxt = min(rdown(Q(BigFloat(1 - R^2)^(1 / big(4))), d), τ)
++        while !(nxt^4 + R^2 < 1); nxt -= Q(1, big(10)^d); end
++        nxt <= t && break
++        push!(steps, nxt); t = nxt
++    end
++    chk(bootchain(D, τ, τ0, t0, steps), "bootchain")
++    last = isempty(steps) ? t0 : steps[end]
++    R = restBound(D, τ, τ0, last)
++    εs = rup(1 - 1 / (1 + R / last^2)^2, d)
++    chk((1 - εs) * (1 + R / last^2)^2 <= 1, "spatial defect")
++    qs = traceBound(masses, caps, q, 4r)
++    Rq = nthroot_up((qs - 1)^l, j, d); (qs - 1)^l < Rq^j || (Rq += Q(1, big(10)^d))
++    chk((qs - 1)^l < Rq^j, "Rq")
++    εt = rup(1 - 1 / (1 + Rq)^2, d)
++    chk((1 - εt) * (1 + Rq)^2 <= 1, "thermal defect")
++    return (; lengths, caps, masses, q, r, j, l, D, E, τ, τ0, t0, steps, Rq, εs, εt), fails
++end
++
++end
+diff --git a/code/models/heisenberg_ladder_isotropic/src/TrialEnergy.jl b/code/models/heisenberg_ladder_isotropic/src/TrialEnergy.jl
+new file mode 100644
+index 0000000..288ffb9
+--- /dev/null
++++ b/code/models/heisenberg_ladder_isotropic/src/TrialEnergy.jl
+@@ -0,0 +1,109 @@
++"""
++    TrialEnergy
++
++Rigorous upper bound on E₀(L) of the periodic two-leg spin-½ Heisenberg ladder (J_leg = J_rung = 1)
++from the uniform two-site-cell matrix-product state
++
++    ψ_L = Σ_σ Tr(A^{σ₁} B^{σ₂} ⋯ A^{σ_{L−1}} B^{σ_L}) |σ₁ ⋯ σ_L⟩,
++
++rung basis |↑↑⟩, |↑↓⟩, |↓↑⟩, |↓↓⟩ (leg 1 is the left tensor factor). The tensor entries are IEEE
++doubles, i.e. exact dyadic rationals, converted exactly to Arb balls; every later operation is
++ball arithmetic (Nemo). With m = L/2 cells, E = Σ_{s,t} C_{st} ⊗ C_{st} (C_{st} = A^s B^t, all
++real) and E_h = Σ ⟨uv|h₂|st⟩ C_{uv} ⊗ C_{st},
++
++    ⟨ψ|H|ψ⟩/⟨ψ|ψ⟩ = m Tr(E_h E^{m−1})/Tr(E^m) + m Tr(E'_h E'^{m−1})/Tr(E'^m),
++
++where the primed quantities use the shifted cell (B, A) and h₂ is a two-rung term: both leg bonds
++plus half of each rung's S₁·S₂. By the variational principle the result bounds E₀(L) from above.
++"""
++module TrialEnergy
++
++using Nemo
++
++const S = (x = [0 1; 1 0] .// 2, y = [0 -im; im 0] .// 2, z = [1 0; 0 -1] .// 2)
++const I2 = [1 0; 0 1] .// 1
++
++dot_exchange(P, Q) = sum(kron(P(α), Q(α)) for α in (:x, :y, :z))
++
++"Two-rung term h₂ on (rung u) ⊗ (rung v), each rung = leg1 ⊗ leg2; exact Gaussian rationals."
++function h2_exact()
++    sp(α) = getfield(S, α)
++    leg1u(α) = kron(kron(sp(α), I2), kron(I2, I2))
++    leg1v(α) = kron(kron(I2, I2), kron(sp(α), I2))
++    leg2u(α) = kron(kron(I2, sp(α)), kron(I2, I2))
++    leg2v(α) = kron(kron(I2, I2), kron(I2, sp(α)))
++    hleg = sum(leg1u(α) * leg1v(α) + leg2u(α) * leg2v(α) for α in (:x, :y, :z))
++    hr = sum(kron(sp(α), sp(α)) for α in (:x, :y, :z))
++    I4 = kron(I2, I2)
++    h = hleg + (kron(hr, I4) + kron(I4, hr)) .// 2
++    @assert all(iszero(imag(x)) for x in h)
++    return real.(h)                                      # 16×16 Rational
++end
++
++"Read a χ×4×χ tensor stored as raw little-endian Float64 in C order (NumPy layout)."
++function read_tensor(path, χ = 32)
++    v = Vector{Float64}(undef, χ * 4 * χ)
++    read!(path, v)
++    return permutedims(reshape(v, χ, 4, χ), (3, 2, 1))     # → [a, s, b]
++end
++
++function arbmat(R, X::AbstractMatrix{Float64})
++    M = zero_matrix(R, size(X)...)
++    for i in axes(X, 1), j in axes(X, 2)
++        M[i, j] = R(X[i, j])                             # exact: a double is a dyadic rational
++    end
++    return M
++end
++
++function kronm(R, X, Y)
++    n = nrows(X)
++    K = zero_matrix(R, n * n, n * n)
++    for a in 1:n, c in 1:n
++        x = X[a, c]
++        iszero(x) && continue
++        for b in 1:n, d in 1:n
++            K[(a-1)*n+b, (c-1)*n+d] = x * Y[b, d]
++        end
++    end
++    return K
++end
++
++trace(M) = sum(M[i, i] for i in 1:nrows(M))
++
++"Energy contribution of the cells (X, Y) at m cells: m Tr(E_h E^{m−1}) / Tr(E^m), and Tr(E^m)."
++function cell_term(R, X, Y, h, m)
++    χ = size(X, 1)
++    C = Dict((s, t) => arbmat(R, X[:, s, :]) * arbmat(R, Y[:, t, :]) for s in 1:4 for t in 1:4)
++    E = zero_matrix(R, χ^2, χ^2)
++    Eh = zero_matrix(R, χ^2, χ^2)
++    for (u, v) in keys(C)
++        E += kronm(R, C[(u, v)], C[(u, v)])
++        K = zero_matrix(R, χ, χ)
++        for (s, t) in keys(C)
++            w = h[(u-1)*4+v, (s-1)*4+t]
++            iszero(w) || (K += R(QQ(numerator(w), denominator(w))) * C[(s, t)])
++        end
++        Eh += kronm(R, C[(u, v)], K)
++    end
++    P = E^(m - 1)
++    num, nrm = trace(Eh * P), trace(E * P)
++    return m * num / nrm, nrm
++end
++
++"""
++    energy_per_rung(Apath, Bpath, L; prec = 128) -> (e, norm_in, norm_out)
++
++Ball enclosure of ⟨ψ_L|H_L|ψ_L⟩/(L ⟨ψ_L|ψ_L⟩) and the two norm balls (which must be positive).
++"""
++function energy_per_rung(Apath, Bpath, L; prec = 128)
++    R = ArbField(prec)
++    A, B = read_tensor(Apath), read_tensor(Bpath)
++    # Arb exponents are unbounded, so no rescaling of A, B is needed (it would not change ψ).
++    h = h2_exact()
++    m = L ÷ 2
++    ein, nin = cell_term(R, A, B, h, m)
++    eout, nout = cell_term(R, B, A, h, m)
++    return (ein + eout) / L, nin, nout
++end
++
++end
+diff --git a/code/models/heisenberg_ladder_isotropic/src/TwistedLadder.jl b/code/models/heisenberg_ladder_isotropic/src/TwistedLadder.jl
+new file mode 100644
+index 0000000..b6d1c75
+--- /dev/null
++++ b/code/models/heisenberg_ladder_isotropic/src/TwistedLadder.jl
+@@ -0,0 +1,201 @@
++"""
++    TwistedLadder
++
++Rigorous spectra of the twisted periodic two-leg spin-½ Heisenberg ladder (leg coupling 1, rung
++coupling J) on n rungs, for the boundary twists g = R_z(θ).
++
++The twist D(g) = exp(-iθ(S^z_{1,0} + S^z_{2,0})) on the seam is moved into a uniform gauge: the
++diagonal unitary exp(-i(θ/n) Σ_j j (S^z_{1,j} + S^z_{2,j})) maps H_n(R_z(θ)) to the Hamiltonian in
++which every leg hopping S⁺_{a,j} S⁻_{a,j+1} (j = 0, …, n-1, seam included) carries the phase
++e^{iθ/n}. It is translation invariant and conserves total Sᶻ, so it splits into blocks
++(Sᶻ = M, momentum 2πm/n). Total Sᶻ = ±M have equal spectra (the spin flip maps the twist θ to
++−θ, i.e. the block matrices to their complex conjugates), so M ≥ 0 is built with multiplicity 2
++for M > 0.
++
++Every block entry is computed in interval arithmetic (IntervalArithmetic.jl, as in Lu`s
++ring_blocks); the Float64 center M is the rounded
++midpoint, mirrored to make it exactly Hermitian, and `matrix_error` is a rigorous upper bound on
++the Frobenius norm (hence on the spectral norm) of (true block − M). The enclosure itself is
++`CertifiedGaps.VerifiedSpectra.verified_eigen` (Lu's pipeline), unchanged.
++"""
++module TwistedLadder
++
++using LinearAlgebra, IntervalArithmetic
++using CertifiedGaps.VerifiedSpectra: BlockSpectrum, verified_eigen
++using CertifiedGaps.Recurrence: to_interval
++
++const RationalBig = Rational{BigInt}
++cis_pi(x::Rational) = complex(cospi(interval(Float64, x)), sinpi(interval(Float64, x)))
++exact_iv(q::Rational) = complex(to_interval(RationalBig(q)), interval(0.0))
++
++# Rung state s ∈ 0:3 encodes (σ₁, σ₂) with σ = 1 for spin up: s = 2σ₁ + σ₂ ... here we use bits:
++# bit 0 = leg-1 spin (1 = up), bit 1 = leg-2 spin. A ring state is a base-4 integer, digit j = rung j.
++@inline digit(c, j) = (c >> (2j)) & 3
++@inline setdigit(c, j, v) = (c & ~(3 << (2j))) | (v << (2j))
++@inline up(s, a) = (s >> a) & 1                  # a = 0 (leg 1) or 1 (leg 2)
++sz2(c, n) = sum(2 * (up(digit(c, j), 0) + up(digit(c, j), 1)) - 2 for j in 0:n-1)   # 2 Sᶻ_total
++
++"Translation T: rung j → rung j+1 (mod n)."
++translate(c, n) = ((c << 2) & (4^n - 1)) | (c >> (2(n - 1)))
++
++"Representative (smallest code) of the T-orbit, the period, and l with c = T^l rep."
++function orbit(c, n)
++    best, l, x, p = c, 0, c, n
++    for j in 1:n-1
++        x = translate(x, n)
++        x == c && (p = j; break)
++        if x < best
++            best, l = x, j
++        end
++    end
++    # c = T^{-l} ... we stored x = T^j c; best = T^l c  ⇒  c = T^{n-l} best (mod period)
++    return best, p, mod(-l, p)
++end
++
++"""
++Apply H to the basis state c: a list of (code, coefficient), coefficients as exact data
++(kind, value): (:diag, q) for real rational q, (:hop, s) for (1/2) e^{i s φ} with s = ±1.
++"""
++function apply_h(c, n, J)
++    out = Tuple{Int,Symbol,Any}[]
++    d = 0 // 1
++    for j in 0:n-1
++        s = digit(c, j)
++        # rung term J S₁·S₂ : zz part and flip part
++        z1, z2 = up(s, 0) - 1 // 2, up(s, 1) - 1 // 2
++        d += J * z1 * z2
++        if up(s, 0) != up(s, 1)
++            push!(out, (setdigit(c, j, s ⊻ 3), :rung, J // 2))
++        end
++        # leg bonds (j, j+1), both legs
++        k = mod(j + 1, n); t = digit(c, k)
++        for a in 0:1
++            d += (up(s, a) - 1 // 2) * (up(t, a) - 1 // 2)
++            if up(s, a) == 0 && up(t, a) == 1      # S⁺_j S⁻_{j+1}: raise j, lower j+1 → phase e^{+iφ}
++                c2 = setdigit(setdigit(c, j, s ⊻ (1 << a)), k, t ⊻ (1 << a))
++                push!(out, (c2, :hop, +1))
++            elseif up(s, a) == 1 && up(t, a) == 0  # S⁻_j S⁺_{j+1} → e^{-iφ}
++                c2 = setdigit(setdigit(c, j, s ⊻ (1 << a)), k, t ⊻ (1 << a))
++                push!(out, (c2, :hop, -1))
++            end
++        end
++    end
++    push!(out, (c, :diag, d))
++    return out
++end
++
++"Leg exchange W: swap the two legs on every rung (a permutation of product states)."
++function legswap(c, n)
++    out = 0
++    for j in 0:n-1
++        d = digit(c, j)
++        out |= (((d & 1) << 1) | (d >> 1)) << (2j)
++    end
++    return out
++end
++
++"""
++Orbit data under the group generated by T and W: (rep, size, l, g, stabilizer) with
++c = T^l W^g rep and `stabilizer` the elements (l', g') with T^l' W^g' rep = rep.
++"""
++function gorbit(c, n)
++    best, bl, bg = c, 0, 0
++    x = c
++    for g in 0:1
++        y = g == 0 ? c : legswap(c, n)
++        for l in 0:n-1
++            if y < best
++                best, bl, bg = y, l, g          # best = T^l W^g c
++            end
++            y = translate(y, n)
++        end
++    end
++    stab = Tuple{Int,Int}[]
++    for g in 0:1
++        y = g == 0 ? best : legswap(best, n)
++        for l in 0:n-1
++            y == best && push!(stab, (l, g))
++            y = translate(y, n)
++        end
++    end
++    return best, (2n) ÷ length(stab), mod(-bl, n), bg, stab
++end
++
++"Representatives of the sector 2Sᶻ = q under ⟨T, W⟩ with orbit sizes and stabilizers (cached)."
++const REPS = Dict{Tuple{Int,Int},Vector{Tuple{Int,Int,Vector{Tuple{Int,Int}}}}}()
++function reps(n, q)
++    get!(REPS, (n, q)) do
++        R = Dict{Int,Tuple{Int,Vector{Tuple{Int,Int}}}}()
++        for c in 0:4^n-1
++            sz2(c, n) == q || continue
++            r, o, _, _, st = gorbit(c, n)
++            R[r] = (o, st)
++        end
++        [(r, o, st) for (r, (o, st)) in sort!(collect(R))]
++    end
++end
++
++# χ(l, g) = e^{2πi m l/n} ε^g equals 1 exactly? (m l/n integer and sign product +1, or
++# m l/n half-integer and sign −1.)
++function trivial_on(m, ε, n, l, g)
++    s = ε^g
++    k = mod(2 * m * l, 2n)                    # e^{2πi m l/n} = e^{iπ k/n}
++    return (k == 0 && s == 1) || (k == n && s == -1)
++end
++
++"""
++    block(n, q, m, ε, θ, J) -> (M::Matrix{ComplexF64}, matrix_error::RationalBig, N)
++
++Twist R_z(πθ) (θ an exact rational), momentum k = 2πm/n, leg-exchange parity ε = ±1. Basis:
++symmetrized orbit states; ⟨s̃|H|r̃⟩ = √(o_r/o_s) Σ c_s χ(γ) with s = U_γ r_s. Entries are complex
++intervals; M is the exactly Hermitian Float64 center, matrix_error ≥ ‖true block − M‖_F.
++"""
++function block(n, q, m, ε, θ::Rational, J)
++    R = [(r, o) for (r, o, st) in reps(n, q) if all(trivial_on(m, ε, n, l, g) for (l, g) in st)]
++    idx = Dict(r => i for (i, (r, _)) in enumerate(R))
++    N = length(R)
++    N == 0 && return nothing, big(0) // 1, 0
++    hop = Dict(v => cis_pi(v * θ / n) / 2 for v in (1, -1))
++    phase = [cis_pi(2 * ((m * l) % n) // n) for l in 0:n-1]
++    ratio = Dict{Tuple{Int,Int},Interval{Float64}}()
++    M = zeros(ComplexF64, N, N)
++    err2 = interval(0.0)
++    for (jcol, (r, or_)) in enumerate(R)
++        entries = Dict{Int,Complex{Interval{Float64}}}()
++        for (s, kind, v) in apply_h(r, n, J)
++            rs, os, l, g, _ = gorbit(s, n)
++            i = get(idx, rs, 0)
++            (i == 0 || i > jcol) && continue          # upper triangle; other components vanish
++            coef = kind === :hop ? hop[v] : exact_iv(Rational{BigInt}(v))
++            ρ = get!(() -> sqrt(interval(Float64, or_ // 1) / interval(Float64, os // 1)), ratio, (or_, os))
++            entries[i] = get(entries, i, complex(interval(0.0), interval(0.0))) +
++                         coef * phase[l+1] * (ε^g) * ρ
++        end
++        for (i, v) in entries
++            re = mid(real(v)); im = i == jcol ? 0.0 : mid(imag(v))
++            M[i, jcol] = complex(re, im); M[jcol, i] = complex(re, -im)
++            e = interval(mag(real(v) - interval(re)))^2 + interval(mag(imag(v) - interval(im)))^2
++            err2 += i == jcol ? e : 2e
++        end
++    end
++    return M, RationalBig(sup(sqrt(err2))), N
++end
++
++"Rigorous spectrum of H_n(R_z(πθ)) (θ exact rational), as Lu's BlockSpectrum list."
++function twisted_spectrum(n, θ::Rational; J = 1, progress = false)
++    out = BlockSpectrum[]
++    for q in 0:2:2n                                   # 2Sᶻ_total ≥ 0 (sector values are even)
++        mult = q == 0 ? 1 : 2
++        for m in 0:n-1, par in (1, -1)
++            M, err, N = block(n, q, m, par, θ, J)
++            N == 0 && continue
++            e = verified_eigen(M; matrix_error = err)
++            push!(out, BlockSpectrum(e.values, e.radius, mult,
++                Dict{String,Any}("twoSz" => q, "momentum" => m, "legParity" => par, "dim" => N)))
++            progress && println("n=$n θ=$(θ)π 2Sz=$q m=$m W=$par dim=$N radius=$(Float64(e.radius))")
++        end
++    end
++    return out
++end
++
++end
+diff --git a/code/tools/leaderboard/test/lean_records.fixture.json b/code/tools/leaderboard/test/lean_records.fixture.json
+index a9434b2..1b8ee7e 100644
+--- a/code/tools/leaderboard/test/lean_records.fixture.json
++++ b/code/tools/leaderboard/test/lean_records.fixture.json
+@@ -49,6 +49,23 @@
+   "beta": "13/2",
+   "axioms": ["Classical.choice", "Quot.sound", "propext"],
+   "L0": 4},
++ {"t": "1054809/50000000",
++  "spectrum":
++  {"printed": "CertifiedGaps.HeisenbergLadder.physicalSpectrum 1",
++   "params": ["1"],
++   "model": "CertifiedGaps.HeisenbergLadder.physicalSpectrum",
++   "frame": "physicalSpectrum"},
++  "seed2": null,
++  "s": "70587/6250000",
++  "r": "1715473/100000",
++  "name": "Leaderboard.Records.HeisenbergLadder.Jperp_1",
++  "n0": 32,
++  "module": "Leaderboard.Records.HeisenbergLadder",
++  "kind": "conditional",
++  "interval": null,
++  "beta": "99/5",
++  "axioms": ["Classical.choice", "Quot.sound", "propext"],
++  "L0": 32},
+  {"t": "1317379/25000000",
+   "spectrum":
+   {"printed":
+diff --git a/data/models/heisenberg_ladder_isotropic/certificate_J1.json b/data/models/heisenberg_ladder_isotropic/certificate_J1.json
+new file mode 100644
+index 0000000..09f9146
+--- /dev/null
++++ b/data/models/heisenberg_ladder_isotropic/certificate_J1.json
+@@ -0,0 +1,239 @@
++{
++    "derived": {
++        "tau0": "4237387//4000000",
++        "t0": "2399701//2500000",
++        "steps": [
++            "49998817//50000000",
++            "24999797//25000000",
++            "99999189//100000000"
++        ],
++        "D": "113070321//100000000",
++        "masses": [
++            "506141862299//500000000000",
++            "6442110529//1000000000000",
++            "149658072039//1000000000000"
++        ],
++        "E": "51778063//50000000",
++        "tau": "6521811//6250000",
++        "Rq": "1071797//100000000"
++    },
++    "params": {
++        "J": "1"
++    },
++    "gap_lower_bound_decimal": 0.14355201620928548,
++    "claim": "every even ring length L >= n0 = 32 rungs has a unique ground state and spectral gap > gap_lower_bound",
++    "format": "CertifiedGaps isotropic ladder lifted seed v2",
++    "J": "1",
++    "gap_lower_bound": "1293001613416843//9007199254740992",
++    "seed": {
++        "beta0": "99//5",
++        "eps_t": "1054809//50000000",
++        "eps_s": "70587//6250000",
++        "gap_lower_bound": "1293001613416843//9007199254740992",
++        "n0": 32
++    },
++    "metadata": {
++        "julia": "1.12.7",
++        "created_utc": "2026-12-05T01:18:47.109",
++        "seconds_spectra": 76.000280771,
++        "certified": true,
++        "source_sha256": {
++            "src/LiftedSeedData.jl": "522035b83ab9eec20130e1a45a672de6c9e283065483784682a85259c7fc88d6",
++            "src/TrialEnergy.jl": "3aabf1607dda7dd6d713c6d92c394d235bdfc938aac3885afde6f378ee4ea1e0",
++            "src/TwistedLadder.jl": "c0c6803c5cc0a0e595048620741f03b908a3c76f2cb4062ab665359684a33d2f",
++            "certify.jl": "90e6f0cac337863bc1413a0f440324227cef3dcb09f93a22b235748b7d699a36",
++            "src/IsotropicLadder.jl": "052d1ee52d7486199c2cc4d24eb42d7cb4dc48412dc8bfa06f542c145328c897",
++            "check.jl": "1cbc17cc8aaf464504385f30848ee50e97b04a2760ae3bfec08047fef3aeeb5c"
++        },
++        "seconds_trial": 75.200213044,
++        "blas_threads": 1
++    },
++    "lean": {
++        "theorem": "CertifiedGaps.HeisenbergLadder.Magic.gap_of_inputs",
++        "data_lines": [
++            "deftableLoRows:List(Listℚ):=[[8621556135595e-12,397948416009e-12,1017052845332e-12],[2335272307598e-12,721572267055e-12,1002273259288e-12],[1474142006175e-12,875509733307e-12,1005841543387e-12]]",
++            "deftableHiRows:List(Listℚ):=[[8621556135652e-12,397948416018e-12,1017052845352e-12],[2335272307929e-12,721572267742e-12,1002273260236e-12],[1474142021462e-12,875509826141e-12,1005841649411e-12]]",
++            "mass:=![1012283724598e-12,6442110529e-12,149658072039e-12]",
++            "D:=113070321e-8",
++            "E:=103556126e-8",
++            "tau:=104348976e-8",
++            "tau0:=105934675e-8",
++            "t₀:=9598804e-7",
++            "steps:=[99997634e-8,99999188e-8,99999189e-8]",
++            "Rq:=1071797e-8",
++            "spatialDefect:=1129392e-8",
++            "thermalDefect:=2109618e-8"
++        ],
++        "seed_file": "code/lean/CertifiedGaps/Models/HeisenbergLadderSeed.lean"
++    },
++    "inputs": {
++        "filters": {
++            "1": [
++                2,
++                [
++                    "-7//100",
++                    "0//1",
++                    "1//1"
++                ],
++                "100121//100000"
++            ],
++            "2": [
++                2,
++                [
++                    "-1//20",
++                    "0//1",
++                    "1//1"
++                ],
++                "10399//20000"
++            ],
++            "3": [
++                2,
++                [
++                    "-11//100",
++                    "0//1",
++                    "1//1"
++                ],
++                "38697//50000"
++            ]
++        },
++        "partition_functions": {
++            "8_P": [
++                "7885890617365401//9007199254740992",
++                "7885891453532103//9007199254740992"
++            ],
++            "8_C": [
++                "4529907599995675//4503599627370496",
++                "2264954038738681//2251799813685248"
++            ],
++            "6_C": [
++                "1128459369263559//1125899906842624",
++                "1128459370329931//1125899906842624"
++            ],
++            "6_P": [
++                "6499345186067635//9007199254740992",
++                "3249672596120125//4503599627370496"
++            ],
++            "6_1": [
++                "2629282873576889//1125899906842624",
++                "5258565747898281//2251799813685248"
++            ],
++            "4_1": [
++                "4853504624952911//562949953421312",
++                "4853504624984285//562949953421312"
++            ],
++            "4_P": [
++                "7168801352218821//18014398509481984",
++                "1792200338088751//4503599627370496"
++            ],
++            "4_C": [
++                "4580398815256849//4503599627370496",
++                "4580398815342925//4503599627370496"
++            ],
++            "8_1": [
++                "829868173713147//562949953421312",
++                "6638945458547413//4503599627370496"
++            ]
++        },
++        "trial": {
++            "energy_per_rung_upper": "-144510654280843//125000000000000",
++            "mps_sha256": [
++                "2b95fe3b2ea8fa929608c501cd3bdb1ff7de0947372f3f3fe45167345dcd1113",
++                "227c3a0e19a271351b60dbc2a81a5183ffc9c3031c062e535360cf104bc1ac72"
++            ],
++            "energy_per_rung_ball": "[-1.1560852342467444331142927122969488 +/- 3.39e-35]",
++            "norm_out": "[1.0000102802840683892970816166953583 +/- 3.28e-35]",
++            "norm_in": "[1.0000102802840683892970816166953583 +/- 3.27e-35]",
++            "L": 64
++        },
++        "lift": "9/5",
++        "b0": "11//1",
++        "spectra": {
++            "8_P": {
++                "largest_block": 820,
++                "blocks": 129,
++                "max_radius": 4.8229299220416605e-9
++            },
++            "8_C": {
++                "largest_block": 820,
++                "blocks": 129,
++                "max_radius": 4.79530781429045e-9
++            },
++            "6_P": {
++                "largest_block": 84,
++                "blocks": 73,
++                "max_radius": 4.3226062929878514e-11
++            },
++            "6_C": {
++                "largest_block": 84,
++                "blocks": 73,
++                "max_radius": 4.3000392991000735e-11
++            },
++            "6_1": {
++                "largest_block": 66,
++                "blocks": 57,
++                "max_radius": 1.0150285847727596e-11
++            },
++            "4_1": {
++                "largest_block": 10,
++                "blocks": 31,
++                "max_radius": 2.9303493295881043e-13
++            },
++            "4_P": {
++                "largest_block": 12,
++                "blocks": 33,
++                "max_radius": 8.662020864323579e-13
++            },
++            "4_C": {
++                "largest_block": 12,
++                "blocks": 33,
++                "max_radius": 8.543848458161166e-13
++            },
++            "8_1": {
++                "largest_block": 715,
++                "blocks": 91,
++                "max_radius": 1.1622511149600316e-9
++            }
++        },
++        "r": 2,
++        "q": 8,
++        "table": {
++            "8_P": [
++                "875509733307//1000000000000",
++                "875509826141//1000000000000"
++            ],
++            "8_C": [
++                "1005841543387//1000000000000",
++                "1005841649411//1000000000000"
++            ],
++            "6_P": [
++                "144314453411//200000000000",
++                "360786133871//500000000000"
++            ],
++            "6_C": [
++                "125284157411//125000000000",
++                "250568315059//250000000000"
++            ],
++            "6_1": [
++                "1167636153799//500000000000",
++                "2335272307929//1000000000000"
++            ],
++            "4_1": [
++                "1724311227119//200000000000",
++                "2155389033913//250000000000"
++            ],
++            "4_P": [
++                "397948416009//1000000000000",
++                "198974208009//500000000000"
++            ],
++            "4_C": [
++                "254263211333//250000000000",
++                "127131605669//125000000000"
++            ],
++            "8_1": [
++                "58965680247//40000000000",
++                "737071010731//500000000000"
++            ]
++        },
++        "shift_a": "115607//100000"
++    }
++}
+diff --git a/data/models/heisenberg_ladder_isotropic/mps_A.f64 b/data/models/heisenberg_ladder_isotropic/mps_A.f64
+new file mode 100644
+index 0000000000000000000000000000000000000000..c82e23bcbb9694e3059dce4f5974b408e7c75515
+GIT binary patch
+literal 32768
+zcmXWWhdb6?0|4MOG^muw3MG_MR8~2TO~?+}D@kOAjO<Nhuk4wTy^n+J9kP{@86jz_
+z?|OdkcmD^s1?8!*KB;qP#W}~e{ze-X{Af4VdTR}~|6Co(h;D*RBJ3M}mG?nTXmaTt
+z^7~*QEBU*_5euYHnPgAL+670)@0Uva$$}NqnG$=42XRN;)&*$>GjJuU_1dH8ufnGb
+zd;@6}_(7KKxrP9d{ovdB!K~err%{%ZR$`X1DB`mgUHg##3`+>=)4lJ?#7{&0!ZWPB
+z&^sZCEF&vX#Mb*PTToRKan@7s^48QruBYhb)3ZE*7@yj)xqCK1a^#G}z{zC1OL2Ad
+z&Myh9e(kN$`_V!;cR2X*c0w@VG)td1?1}+-pS3I4PWdB+5Ru-ueO^d6Ti)x|W*$n-
+zN(#vj{fJYnt76`%&%$xre7l#Fub``&{h=pb6WHt7t~*kt;-F0HHOrXaO_a2FAos){
+zQNV1h$Z99off*a*|NgVj#J?AU{G~WruuDIGR71}Yo<GbN_o-DK73?|XUtueXPMps;
+zX`iS9E}ngOd|5yQ?J1A4xb#sKWHz*26aJHg1q7b9EdL6G9t}43b_d--rq0vicpfga
+zZ8>S(n&X7#qO^m;`HaAq+gF|HX#DWhWZk!3F<s=qMGc!wvT(tv&4m;iX}oCpS|aLg
+z6z+X}LtprQG)Rb(zER5)48p$D7j5YXp!<(9T5s)+MxQIy9<m?uKpmXKAC4CN_aEx|
+z?=QUd-@h=-Vy!+v95nm6t=}zGKnIQf)!%~>ppjjb`0otJ5&zHAA;kYe10U%RTV{0s
+zFnlusr&KsgQ71cUPq@E+vXKU`Uw&64{l^46|6-KUxO5TZQFjvm8^STfzu;r(gw<Vd
+zU}m%ICHyl8jP3IlE2uCATQ|kB7GLV4?P6KdAO0+;s9V=FMGE(h5r1;VR^op%bAb5!
+z^bgFXpY#DSdHTSj!U3rBzqy;1?FiaG>Tz;k3qlU8d15Co2O;4dXu4}#8Qgz6+-T|b
+z0rm@}YO&7U01vZu3i`?x;j)lK?CRBfpdtI}*)zjt$p5&i)Q~1Udi=I6ctfESs(o|R
+zEUX&A61m=sWYXf`Yg^^@he9?0(d+U@TB{)D%~*wK8USiSYhzVusDX-}&Smw?D`2}~
+zt4&-@7Lc>;`!}HGfF6jzz#FzUz*8>bsb4`h4r#Sl7W6VfWY11$ab`%NAe#$cxIR4s
+zxt4L|$JjK%edR5^3BN0-?n%j&sr#z%SBS1;@WB$?E3>3O#(ElmwLOr#J1ZR-P8r$p
+zg&To3+e(zg>4$>88tAWjih^rpY@PY74*_-PY(3XzD}MOwUw?SgZKUd(@Fz}G14M6b
+zJY6PN0~z9MwXGwQxVNC(|6<cSeE!OG0LM-;jN2fqa=+q(6axYzwI!9osK#B&_}{)L
+zC2ja3Yv?HC+iPB<H_`@qo?OurZ?3^hlP*^esCDDpZyl9b_RL^PzlFeq^F!F|-p)hA
+zOHrVIEj4&$Bn>dU|LfX7VTPuHe0Nt*r{TL=A8dJ&U*P$_N(%jKrI_aGFxA#UJNWvi
+z)MBZh5&F}6YR_#O47%A0Czb=8!1=8^d~{*uNUE+NQQ)vAzSq5H&&TF+XnZ#BgI7^L
+zZdvP=+OO4wd&nB|CixL|5D%WZwOS7chJ0&v-*)2k+29cERD_-Gr<5r4=Hioj1r`Bk
+z-arHHj0A%Uj92zOQXSD~!Ti1-DJ_O7alh@v?@-!ld~9vDS=e<F%RIVjBu3Sb+26Tv
+z=J<9&)^imzhpy+rumRN{<-2CE{NaZK6N0%|oLg%}daWE+^c|uPjqSvXIxhxlG^6o|
+z`u0Kb>UPZhd;zvTd;#^|`1P5K`@mZ9C0pp=jTQF`pU^mLjx`JYmQ-k*(C7Dia<jtI
+zaDhhO0!v0Jem3%T&=43yj;n2F_nH;JEuE$2&x=*in7XYYfTjw@RPM_b^DDrLzSpIv
+z!b-7Q&42%A&;3Y$=o}J4`okLA=cGRry!(Rq)0d_Ze?MOb;=e7hO!~v#Gn1r0^jH5t
+z`om-{UgEER;=lhRpEBal%KG0w&eEFr%Vzxd4|6?C`oqMZg`_`p|FT8;!@}QN#D8JT
+zhWKYlb`$@Gk!@<yU--Cr>V~BXQY^M0{o%#ePNY9n_NpB=1jcyaL<8}EQanlgbGo{T
+z|K^#MEYknF>lNb9l_S6`&{Bn`>%-GdbyI*~%EMkieFf1^#oG2WUOHgQmq{<@Y7cIT
+zeRhLsXbL_by*AM0+78#(QmV+FJVB*q-bJY_rbykt(&u!q1G=^r>Ne!r2|0#d{k`K8
+z2`%6Mwyk!V#niha(2UD0Ho#_dPj#zcsNu!_xTe?8@3ZNv$}Kzau_!PpzV<QNCCtl{
+zeAovFe6D;rd*TIdwg)w=Cn6w)M7SVNM;<)*H5~*bnm~26r^)38z9{#D<f(?L9Kg(L
+z(Vgf}j8yxkCraiDfCg(L&uNAd$RsCd85CNEA8`j|D3!Ot!#6zsnQgqnmSojnL^=ds
+zIUt{Tt*c*n*|v}Aa054pVODJLnUY6tQJ-S-=s3~GnKub5mMu_4PhrQapdD%yz5CF%
+zIEeRd`tcv*wMB|%>n+K9HIX5Q-|!`51b$iGE39f(MXiaqzt<_v!RM<YFFYLwu<YKP
+zw3xY3c;?s4?x3-8jO0}Bdc_aH>&IP&k?k{}etS;{)0hu>r|TxnR;Ys(BoEc8-id%#
+zoz!m^6LaCpaf1ut68iAfD*waZPS3z0uRr^ffE%D;%_`g(ssTC6nf_R`8p-M~8?Qz`
+zM~T~4F3uh4gl$#c>Ac6QaH&?yd=W=GZhLKR_x4UXE(|O^3N146_=5>m#;Hnt$4ZLb
+zv=YNP$ZD08-G&dG*1cKWQiJ<B8f9gZ+Mzo*m25lM11rBNKYN2l@Dt7%YQ@C&ki%4H
+zKKdSl<R)_5;q?9Z&&k8y{{lLomSuL(+?g?4<Lr}A)R_-?d~dvdGxrjki{?AOXdc1)
+zemc^goy@?V`*vQGq$NSoS2JC@WrKL)J^evXg**h_pBFoNG#Yk3xAf!sRtO*KHS8OT
+zFopxImdcNYjiH(21D^}(cacc8S^s{w`%wLKqPa}M9_*7mWR~_W2gXooDOJuQ>~(N@
+z!01CJc0QJ-?r@3&H^+w_xx5pIcgh*+o=?_b>#G0$?B>#>KYkrX{Nb5D#2>yfM#R7S
+z3nTGAb?U$WkxOq$fBdPP_~XSh@}xif1P%~?sf;Y*e=FXL_{+Eo5&tHcJmTN1>p=Xc
+z_A?Zeq$OegCE^bmW1Z=fc3yx<N(<s&yXZpvH{L7nC;e;3@{~ybo|&16Q+xr4`MWsj
+zkExf<rDPNKKt_)}_tM_w;QBpxh(870GVy1l2~!~b-*yxbf7{7j#J@XnA+l+(8^4>q
+zV&xoq8(k@?-giAr3YiofncOuEfN=P`jC~hAz@thEb!oMY(8_qvM%mUlbm=Kg6IKmF
+zw>oT(N_5zRAc2@jjy5Aioj=q0{p~bVDqVLrq-cXQ!D-LMH0rVHC7t|$3$^glq|mny
+z0u9i2J%DQO_5^nIl!_J=2?2@vGSL_J`J&}dd}PQx0wq&r{$A3337dvoU9ObGWAX1t
+zIpn;{p!~j-p_BAZ&|y5@gf>kctS`KYpu`Sf$b;2;{CXPr+V&n9*2;mIt>5G;CP6rj
+zC0ENds}5!boO$}Gsu-8oKI7p}&&MC-ej;DBawzjN^X;#$b_|4yl($dHqndIScI`Xr
+zsBV6}=ZLNxs0l_N%jBx?+77SN*m@-%v^NudTJjOEXb9i`SQd`v+!fUY=1wDp2F@6X
+z5BHIb)|;eDLF3TySfj@M_zq}(!6ANAHxs^pvzh8mo{oo3d@VX2@g9DnOmA<hPr>>R
+zUrKYy1p?L(=D!yFE+}Itucb`c6(B9Mrr8At=+f`mbRg;_q<B#5bjPL?fBflfC6I0p
+zxsP5LeLWTc^sh=j<L$~ruW}*+m}W8&J6C+0?2U5p_(he%s!b{MK9Krn{6HxzzvY>#
+z+E4;T9>`P;9x8z7+bsiTsb-j8u{ixBuNK!^(+P5fh2fB{-6pRD>mmPvgq-d3-8jKo
+znVGh+8%8ym$~icX;1v2_PJK;{Fuh&TldNz6`XxK$Pwkz=(usez25*nU&?_swK50F$
+zGnj>CzNP}(1oJ$G_iLf;VP;EqzFe%6Aa>8#$rJnf`6Rp^eG9qm-s_vkx5KwIe^>KM
+zBOwKamJD-EC)WL{TbwJH1#K!+T1%`lafdp6+s1)Fyy3LUtioUhZ4D*ztc~s?q04NJ
+z$DgLc*a~>PFd+@Q%bsib*=vNud9!at-O7ivk`+z$ObFZlc<r$(p%^;U9VvN2UJ7Ne
+zU7@*gB^Nt!E)oCy&(x$p95CHO`r~)a#2?O_{_jr(|NGZ%{UH7+dCH_eez)+5^oJsv
+zJET8;%r;N_>Ge(#|3>di#J}(h6Y+n#b)EQ^IC>NRfxLOrACm{{U&}9z#5)g(Kh*Sd
+zApZJVhQxn&g&6U7+uK6?)5!PiQFCxYcB@xOe|-Ed4e1Y~HMdEB`0-UY@mFrnA^v^g
+zy~JOSeHZaR)+<8%i|P1I99XG<7aP(!U-R&ze6HNM1MPgk+09aequu}&^-eg;{_BKY
+zOHQQ=5fk{2H|Lg8ek;zGFVxB0@&RcS&%d;0C<5<a`;^jb9e|%;yoarCJBG)pe@?3n
+zV}Gt(7j$M3`(9(c@-(m=-k?y|6I`l-Hu-nb8D}f7UYS-@&UaCOlVpUxPJ1EKnfNyy
+zQlW@R_wJph@42u@$LBhASQxhIYEx!x%faVvsAcx;F~;XBvM(fP%7CZMJ(cN~YmxY;
+z;*NuQ#ehFZ+Tg8n4On;AX>d!b!DqQe1Pz}yVA*v>7I%dJocl5QyvFHPoGzVjd{?vu
+zo<IEYZ^fm3s8-v2R@3)6v{x{4TB*#y#kSnHBPrwX!PWt`s(%*X&miUgf{(Vqs`p2v
+z%x50(xy^vQ>q<2&_{X;{Y#0UG*RCAp?n}q#H=poP7T!f2zh3<Oxn_VC+9?jVcW8p&
+zH98NP{~7@sKQ?RL+qR(Lp3Pp4efoe83Yz`6n1?-s65i~2_y#Jk><XldPXzOAtoxq3
+zWCC01_nJD9d0@K9t>N3da1gz{S$OEaI$}@USIb5@gadnVmc4a8l=-=5b6MjAzBj`m
+zU|Tx_)7o|YF7&)alDQ|do#kVJYN)|qeVZy|>Ow|y_I3ftR#G~j4Z0AtKO+97>#Oh$
+zCYv7GlRofOl}zX1sxX*wG^Ej@?HRPV$xg`_SByt5pN`kN9fN_zk*6&5VVI2l6i?rY
+z1T2+ycJ4=C8YJ^d>AG+!4kqfHX=k3eiO|h=@v5T6Aj19_byB@5n3VWecYpXi_+~V+
+zE-kDG9*G1^US2f;E+#DpKPhM7pti$t2`yFl-@48%8nGt4Z_B06WP2E1;9gDI|L_H*
+zrEsCq3>tzhb05yWI)f2ErM9P%?g-wvTyStGs1O<i{Ol-t-VS@1FUrYJHR8)G8d?4g
+ztw8#2v8&g;BxI_#NRzOEKsH^tqy}>~@L^YBDE{CKgj>$0>?7X|LW`}5f5w~?@lX94
+zO#B(UPm})eEI3R0!x8u6q(9UxK12K)su+lWn0N&7cmMo1sf$Ac*pRi)|82KMKkioP
+zTiQQFewtMS63c!7O@7&`cGUza`U4A1+NP+lp_uspzW*tf^rr|>B>r~v?xa7yX8w-!
+z$2T8%lKy!0*SNzkP!9CIX%heXoJ8WEQcBiI`d4%@5r5@WYL>lXN#OAlPsOLkrRc#0
+z0fqLpXCNi0VzljhB*=b#S&cfa4y185#ygQ6LNl5YWOg(;Fex<Qwu`bo9H+>yV6cjX
+z1$4)nL~p2|JjeF1&lJ1>Y@coB-;qXV?ezamF@(YWvRmFvg;g*?xawORSppn+Af)#D
+zfGB9_n?98DRUdFX?bH2k;|Ug{SlI#wZNVQkD%yv+>S*$?JA*~V9ki3~BetKe2{TkK
+zxbf8&!kZUvhgxV1;rhrd*){201YR99>wlL84xSJ@^gj6k5Y=qBMX!;Gs2n0iT?>1l
+zgEz0m<)5u^egCzUcJB$;(!%`rcVH!4(~w<Ne$x%Y$fCaZ54}K@l3P@{zZ(DxyHJf-
+zY8+bPJo8{`%@3>$1rF0+2@zKLcT6DafH|}k4B&qCGy!uQ-2dLJ)fltAkR>zo*8_iE
+z-D@)1V*tWyZe$DN;0B)-dWRM9L|A%w>@L^(BdB#(S?6?f7XGyLcBtLs9y%eqWmz|%
+z2|@(-<z7#eL{wqc2IkFo!92tE5|y$UqB&MEt4(hVc(3JV8(gS>$=0;Ll_Of<U>}RH
+zozWfOsB)=$MBE?f(y>a3-wgrI3R3CYt2yArM^!DPZUgj&D;i#8MZ+`n-l|(q5x%<2
+z#rI3i6o*AtEF3-G1wUVNauU6o2B0c66hB@LxO5I(khqZm4yEV2O9|y6@@b2-kjVkG
+zJK++0K6R(?pAVky;M*fuv)1lZ@+=+K2p0rR={jS{p2P8unf}m*uB3Zs(;t5Py-D?r
+zp#<k$8{G-US<uYk+}uW}6Li>MTVu2+zzMH89qrvLfbodyxZc7;^q@D0JNKIokT}@f
+zQO0Tsqz+5UpWJ1Jo+=y)Zftr4Tp8NjKatl!s+p^Cb1U8OF@>s1Oq@5osC%cjk-rWH
+zf#>194C8pj;5Ig|XovJiKK4Bk=>%TeKd)fp4qTs{>zmcvjAifA#?bAKz?*M=P>(4L
+z!MDjGBYhsdfaeHxFgZgkm=Etc&KXyOSfieF(s1}72B{BE1^K&?xQ9-2%9m~7@K_Jx
+z&tv!BpXEay@u&8oApP-{Tn_1vn|^MP{_t7k2=Uhv+eQ3$9{l&uJXpNNdD|HA#?<fi
+ze!-5uSec$0FxNnJvD}P>;b%a69;bx*O+hgE&Mx@dbzk)3Y$x$Qa`O`L-xpO#{Ogk*
+zk^V68Oe*OQJ!fu_{+Mp_-it$jTTqMDHt}DM`tQH$dzAQJq5tpS#?TROWcUIF|GpJ_
+z^lTSMDZgKwHkSb0^>G|Kdl_=h5^`lP9Y8uo+a1r{jsyE`#^G?KIDC>LRzGvhAAf(F
+z@~h1@A6`6Uv*`0h3UF+ktY%pk15>;@Ij$Eqz?CCm2D(owv7_+e4H4cn*z0&sW;wD5
+z_h$7hAEUHIr+p+7c;vOgZ8iNx_HJ9?u=?(i<J-Hy@BmrjuOfi_PbvE?UywlF2D6;;
+z2ZkXw-DRz_(}Yd9&Egi1w&5RJR~d4TW}_MP2>Ul&!C>}ie($a41;~I*d5N~K9AxCl
+zMo8+-;_fv$zEQSGEb37#Y02LUv-`Y9AD`>OH}ZW&MOI#e-*w&+@iryEVBbK~-H}|N
+z$N%H9Emsq|es3~sKCv1xUyH8ce?SEg82C1}m4-tL4mC|ZNXOp~)S_396X6lL9M=4S
+z!^rC(YwY^h+vr*GeLJt`%;?&i&-_oW<znwb1KJlxK3G*?PcvOXHBM%Wv`t#JMwQ)^
+zqM?`Wqi(XXFZw>(Ad-paqEeY5O1*H`gtO8RiDqtl#K{>VcEiE55zj}V_Skus0`nla
+zH1ptU&x3gMo7QSdw=@leuzgkKx@m-{rKN`J{9b_S58vW#zcd21m8!1jPwyZXBMVcn
+z=sO&;+tp@!(+gYvoLRHUk%dJT=Hj6}t>EVv<#NeH890WvwRI0?g6x6Jxz4#JbaD7?
+zf_~8uit;WzyLo#bdK}loUGX3epWD4}J~Gn>z8=bCwpL5TtJb`KLiysL)!pom_g0E=
+z(okAlXT2*<8@XySVP_1-__gG%j+EkLc|n=aSx;f%vN)HunIyV?kbS}6z9}ft(W5f`
+zeia4Ol-!hEGC}k%PYXtn1`x|xcqgrAh8Qnwnnq0};)PEEziViV@oEL%<6PVeGY72}
+z>T+J=d-HA#wfbG~Gi7~PYU3b$9fX4>D4T)R<mF1T6YUso3EpPx$boU&=imS68OC`h
+zEA{eHD{xocqU!2eA3DxU<E$9-3}{`oKTF|OimpXR?7udjfV?Va?=hEE0nzV+%ipuf
+zkeq%u@qcxGFYz}}{qO&n?=tC+%QP}cf0*+qoAifP{T;+V*Hwe~-{HPR{PWJ5T$uoD
+zs4=R_T$@81h@PSU5X*fOnJ!1W?={jul=EN3R(o`T-14s83uXtvcY_V$-{k#>_+QQ8
+zBK{j2)}%k&v)708$Ks21q(4sFJy2q&j?irMMdEMslb`rswBjQExh0Ln{|U{CZT+ii
+z^!4D4M@macXjJ8o--p07P+>eDv=R{qa$U1dPTCZKvEY5O=JsT$FVr__-%0|^8%H-I
+z0`J3s9_P9~5kEN0Raqi!V~E&mqCY;ER|C79FTC&45k<ZV*Ye)o3xGIAnkDmh9^}(L
+zbK+q@1dP%)eYh+Sz>j}z{rp*1!Sd1z-?~yGbg}#PFYz90lq3*UHp<5gLIo-LDL&bN
+z%WMX9+0vD`fF}A}>rMvjZM2WG{O}4}-AdzJ9tcGJO&3Qu>LbC)#y#`ZOLB;5|8lf+
+zOagKhGT#}LYk}2~7LB(y>mi+Hc+qx64-}j|NG|oD5YCJ8LG@FWfc6aAb?tM$NMB(n
+zmNnK2a9C}Af16(o>?xYb*H1^FL8ou^eAVLcA%jIQ%Q!XSeDwWd`#}kWH2K4SjgbT9
+zi{K0W%OFVQnrgG}as>Pa->5y=$-r^}8Yy{Up1|g{lg`M>9gsA0Q`O@tKRO?sd*<&y
+zb2znsv41F}6P`HjUd<FzhQCV+jqE#G4}S^0e9lW>jrRq9meYJ&2_<ic{1rc*fIbzs
+zhNzk30F%_f#f?FK)Ys8Q%@bdRca7{)G-4jc)jxvvtmPCy=i|!`_r8?i;L$0C*MH)X
+zURKoC*Ij++ynpp`U!Fk#9yOnhl_>!;RnnYG{_nBPqx9$ru5Kux{$gY4=``eCTjJ{I
+z>3|CL?MFJ|bKs$jt;N%Z`p~C&I_1K61l(3I4OrEQ!D&CJ9cY~+ao5<=<wtK~;M0E&
+zZB3yOP^0;Zg$z|H7NEEI+eOs_KhKrU*La6R&8UV0gDWp_=db43xSPK4WLe=_+;{^X
+zC`{RXaU>er1Xs!Vyokm9Lwu(<F4SUoH;xlr`$ORGoIjJV6Kn8w56Z7SHPbMM<@o2j
+zJjGB)>b-}_xfU$75#PO!^)-H_-jwxKKn>rR6^*>^)q`7Ba%O9xHpo}_-fJ09h~350
+zN3W@5LFuZUl1pjB*pOXi_}}j#_}7bd>N`g(JfClWJip>OPGwyVkE^qWCJ%#79q}51
+zzSqAKf6Z?*q(7eJy-WJT{mCate`wkCk@#;Mw;}#9<J`pG>!l^>k2}q(Nq=k{S4aB8
+zf9~nT-;=zU_#2O>68}QO8scwwUXb_;HlHH?dWO_fuM=yaiXjE*j|<$0KPF#TBmU18
+zl8C=RY)d}rU-t07e@ATfL;sC*@Rzxk^oQA;XUDFoWMQm(wDeNiFdWmmMf@X&d5C|r
+z`wsDcpA{8B`X^aGBL1{ik4J6pTS0$z(M^Zdr3UHs@Yv;%-AHMe*UqU|1P$gLe-q$c
+z4DB9S(J+oV!hfsP#gBtC;8V_fN3U?%psM$SjMpb@ke{gVdFJ3J$oQ{O=15i)Jh;);
+zn;4c3Kb-v2yR}t{joYp?P;zF%?Pk|=)%KZCD5pX0J3|xx%a?nWt=Aif9Q5dy*3AO>
+z6V4|0b4x(yHV;$N!!dl(n@ZJwcMD{zx?Xo&U=-V~pf3~YlQ`eeMoeKm9&GB|PU&sR
+zMVuYx3;#CT(E~?KE6xYT=-wH{D%@HQkIvMv{_gI>qB&6l%SvsKeV}luP@@M%TiiI=
+z?(-V=uPHUv@Yz8|8K3hf_tO9c=Tfno(gMKp+5Rrtva{$j&!aN5o`LxcD9^a{XJd`w
+zVcJ*P+4!jL@kOc~HE_6umaX)gFtCe%997{Xiz0#-?8(*Qq1^h?%Wnq?U`BBEuvMio
+zriIJ{zfDVUo_N)Qhf+4waN++or&@uX<2$|`+XzSc@^q6yZ>vyx@3Z(vZ>`ahvR^;$
+z*EK-JzwVNmz0dINn*F<E@6SR;vE7QC?z5PYW%|++n1!V6K0l_cX-Df{4ye!yR)LQj
+zOLV#vo`|N>)5pcV5K~M%w!1$&jO#)B<I{6B*kkLH*A2=Bcu-7JdY4`)zKSMJoff=|
+zEw<lT|B8skjfP%o{abfoE>~eRPjeiWsx>fa5XpeWRQeoLrRg{-WO4oFggLA{M*p#E
+zFcPu^4U62l(2HNt)qeP3<_V8*XKzeSsAI)f1LXM%nUM0hSFo~A3gn9K;htrx!`UfX
+z^Vi8VV3d(aU$sRwJihna(axJeu-)k3y90hjn3{j&Zh*lIe9cecz<l-%4v&&j)v$R5
+z{~A<FUWuuIjdRZ52PBiB#qrM;mKru-UaF;%jaLg6dKz>jZ4N_mt+a~U-dT|OO7W}i
+zU;Q{wgj%5CZw@qx`lF=8HH42yT(&4R$iQO$^wmS3I^b8~dE&3LG)wx!x31o#KlUCZ
+z{!q|TpZK4Gy2Stbn|H+j?e%k{KOSQmA^jocu0hftQ+|vk{u}vy#QzrGfB*Djy~N*&
+zSDpBO=MW|Sc2z^9KX&Y)C;j0~yFt<)f7_rU{yQeOh(C98Bk|Wa^(6i)gO?bacyv*U
+z1?*wt)xt)SH%Wi|KF*T#$1zIN#6QY*H}Rjg{7d{PQqB<n<o$HSUqyU-BIddX4t18v
+zX8C#^3<=9-mvPMrf86V~Dzn53D0Z)Bx$1b}fBlcH`aPDxlNX0HRF2qVmm@C+zHi8&
+zMTw%RA+>8rV(d9*lB7D=HR*HGm&X*ZE1ULmSC`_4x6aTz_7CC{yf>OMy~=O{-Ya)j
+zI2{)Giq+0p6~bpa=0#Wh0+5w&30aVR07zmAnOqU|Kx2N=PYr4E-~yJb@$rttO_guo
+z9(t1lyB)^Yt{W7<bG{Rw8WRJ-){l6$kv$FIip$cs>z9*(Vhzo{#|uMfw@&eX+NM%y
+zVOiG1@?-+O(JhY?b{oND(hPQ&$>!ienTJpOM22wO!S&RaMIypp&1qB2t|w6im4J()
+z)Gf3sKQdZKMGthx-`Gu4#>1dXb;al6p2MKE8mU#P99&wc##<C>2zp$$Rr0#TfF9k%
+zs>1XEbf;B!r0$kJvJ~Y=XHJdA$4>vGJ|>U}pATfNYM)4kA&e4qlr()%!>{&Gdq+MT
+z&3d+Vxh5Ti@}(vIJyi@e48C*-oc2ULv>93%6U}(^=M#;twh27$IX~d)7l9A$WhhQv
+z=mhr*L>JaT1o|h&BGKeN27=0$U)sH@2F4oYLW*^R=mEW#%rA{9EcTZF==vvD_-?m-
+z7iHCJobvAg$3BN~{BQO~c|`v^T$9tPG5g&VT1I~EKk_pIa&L7n`;5oK`egx|C9hy?
+zPT5EvGa85`qW1CM34e;qLmK^eb;m-BaZPIq&zJD?XC@hCrC>OE`U)=xa}TU(`sOLO
+zI~3CS;X8V=`Pe?Yby2b26FyQi1_ewtP|C_zOD8)DE^j?Kzn`-a-qL;`b$xppGx04a
+z#P-+V(;t6rpUKDuGqj&iXj_*-RauV<U!Qlwj?K*ABUD~+?B7$N$Uj5)SLVWek4z|F
+zY_vYTw|f{zEhtW|^E%;+B_{tan-;>~2~2^^Un4QPlDLi{$Dwyl$KM3)5_re)?cqBP
+z{kSS{ovY8U693`uB>tvG8>BxTdf!9(W7TLO(jUsiRuO-`ti8m4Q3?@%z3e-rKPIO+
+zMf&4}$5%;z96Z)T{4FAyiGO9^E8^e4W<vavH+_gdccTaKPtvs~{b2!|BK@JQh&H`q
+zYX-V{?+5WGQ}iVMe=1o*NdK3<k;Gpsb33h9-V$)W_96Wt&FeQ4>%2~|&AF5G$KOvd
+z2a*1U8G*!Ku62a?b8KSb|IEje_?K)wSHZb=aoS+)f@RrFB%y04*Ti%H(ClQY<dZ9+
+zhX(v{|5W2(DQC9pm*2%Wn8M|3-Don7KYf3zPVO-}sloijfZ7PPCx03G^T-5+oVVf=
+zSPR8{-rGNv)yr`GoT}uV+!TC5rHlU1?-pn&B<aK&X^-vhPpQ0XE5QeSEd3q`MIw&!
+z>G?i>Lm++jiNfUA3qWhAQqTS54W@bTI~-k83padAihoH@K%<;No}r{+*n8M#>atTN
+z^5$oIxpCnQFhkF?elYf;o9gEui4Ihw_ie{)RXm4bOK-`J(93Gb5UuGhqB#o54ZMWb
+zY%;OfrbvhWNDubi&GdG*{YQhoS8=CGu@&a5<Q6#Z8V&FES%u%>z6V!DHvS2O$$&Fg
+zC7M`w%Y(6RP1FoochJ7WVD(O$AJ$Vn;<)#+G1jVWUj4-x29LQ9pYqKX2FCp$=4iDp
+zkdKfFey_lRQtj&<j!K(=wpa;~zH5%)npLuJ%a$e3`I7jBA)yX`88dqz*4u}Fa_^pd
+zzvzcvQaP=h)z3u(oOv@nf|*EUZaMeJ?QC@9{jlO~6oHh4*Wz@hLebyhL#COz4Nzuu
+zU_IT?6i)Wj#RORN;o;gLscOv-#AGGpD%X>NmMY&48rp>dvh1``&0%|l0Ns6I;SMlA
+z&N41(Vh+a-cyI}h_`~%E^O&hL3wTF`R_OV#7Y+>lD}Roc4}5sf!&;juf|v}+k6688
+z1E;<SJi2$u7v2`Mu3?!nga?1u(=OV3z-rmxlR6beI9n#Z$l$#ba#kwiWUeqm77ew=
+zwNtL3@Z}$xWKK2Iz$$z5(|$g%)cUb$=U5x=VaTd_)n5iX-aV?2{TBh`lzNoBy{gfH
+z)U}Qz@+@@3{(Q&YOL;&vGhn54V-OpBZBst$=?r*3T>8$|+X}m)Kdij;H-rC<o;ZI?
+zvH~v8w9%ShYeM0=cI+RYHX^|_M!Wmwv5146*Th4r3HXm+5K1shMcbE{Nq<b&;X?dn
+zzZ(+&HL?@L-%<G%Pu5vw^ih1PU^Q12oSI4Z-4nhaP^!=o|A8tc;(uc>nE0QH4I%xZ
+z!VL%GPR45>D)}q<J0(4!AN%$})pH4CMjvy?=BFy)PSm{lP1_NSN6!)euJT;s?>BL-
+z-=q2|s4celGm)zUyUfNTZ9|H|Ajf;{GV^StqTosT!$HZNICo)Q!2Sym{}gSdPozH=
+z%VFXlPb={m_D7)KwA=K$qGiD9>8{OrnFzqhdG-8(em|5vueByzSq@B{C<O%he>7YU
+zP&43t8wAmgop?(8R)g+>>caJi2&nmx_VC@HJK%BJE~Au#I*5+^LEE$+AF`)b6O#IE
+zg^P9-r&fP?22~taG(u?Zf|?$F>cx|cs7>0B=`FV;$|(_y^<@+Un#T>>SX`XJcU~_p
+z{ma+DaI@T_EB7tXN!KgctxEyOR-I3Ik9j&Uvi6Z{Q69w60ZnhgpF%Wr-EH7cZ5p^0
+zV36rY9f_6>FF(%qvqig-zCZgeW)9MOG~Tgx+TlGbQ~udHgV47BLr|cz7;L;VHZfk<
+z3~Cvjml>^%!L0$qpSz5*fqKjLcl!)&z`VGZ`<I)Kfoc3#NmG;8!sE<hZvl%kJmO8O
+z7wPl>`^!cwHq!zaCuh8mf&L_@c<d;dVk!X0tiCEAx+{%(oP`~k7<}O0bia2ITpqCM
+zXTD~@Vg&9GAJ=j2IE{AtDN7%6TB5N+$>c2tO(3>Q>g2?f1}dXA=j38|0Q%)&^D6}v
+zG^j)=arR*ZR2wpR!z-TxZ=OM;NtQmizO^ey=+=Gos(z2>NT3lAIbor$DHIJTwzlYM
+zt0U1IGpy|yyN7(oO)g$k_k%T2Id>RS9P#4!(lN%pk@!LSrON|z+34HS`oDkY{gJ}0
+z`O#v^Fhp%{K7U}y6OhYp%#7d30vc|O6}IO_8?IZqm0x*d4}UY5DbRS><J%{cmE8_o
+zVV8~u+m~7!!l#xWFdjs_K&NMn<(YsOm@DiXKIN7TTOMmcIv!sb$xJ8VO689kuFhwF
+zmT?1jQ99Sio>Cm{pTU$x`xN@<9dg%kiNyEAZx^_^YhZ>Hk-r@a{`icnbX<CD6h0Jo
+zS}5^N88jFDE+R^$kI!u?`NpTYpxe!n@|_=(!LF1q%|o;<Ao!2;L|R-h+8ch`vSG{`
+z?9(PM>rM8>voFBBd4?K}5j8j+wksD?C9zYTtL=cF$2P<Hlb*ua;_)d~tt!0HoAAjZ
+zEel_M<2`UaG!uI01+JHet_!aux)T4__IHUtuY@A;cf1V5g93PfaSf-&Mv)?*Zy36*
+z^imuBp%^6obuYDv|7a9F@%K2N#wj*yg_g}SNPpOUFP-$qRE(6QKb(EzNBYCh0g|LY
+zypnjI_*=BG5dXp*6-fFE@l+rB^7;vSMNxD!^<W};6yYVrF_Qu;SXwyZlOvFTB{j73
+z@<NLge~AA;ME3;g-%n#n{BMM^k^b0G$(8iSZ+crvf5?8znDmEH$99wccu99?uBfs>
+zIFD}3iuIT)9GyPSFaORLzxb=>w0_42&#S+DoaHP5?nE4pn>j5F68mS{CbhIspvvpu
+zpoU6#SvrX)Z`2r<AJxr&N}G&Jik(VD<;;QDSlK@vF=KREY`>F}Q(wb{*9RTX%%1~f
+zlGFZDx)MlP__gDqUj~4JN;1;)ToU#$$Pcw_Yk_>GD=k!)(xHZ-i_VUAI553>sFh>*
+z33$iaLVc9g6NriE>lzq7LtK6J9#;NlAo9vjZ)^V$JpNPCe}79fjOn=ZN_4UcD@;21
+zpsaQ<_S)X^?fDX*bE&U)csduEbH`>zcQ>P3GD5OU4xQkf#C2s=jwYcEm2&aUJzm&w
+z(Cv*!ralgxjT9~9iNH~sJ#|VeT7dsco$U)XepDZ9^*!qp2NG@+lUUHmh7(rvVKNVE
+zFjF9fMY@wQF44VdQyZWKs2cVZd3afaYDsMht*<u`hd^1fd72T}WkeZPk|T@u{$X-^
+z+@=UZEWLXr`$BPHEah!}wRAY!ZQGZr-VSMw7JvDy9R+sr{fImL=^h%)3C&NMc?OPX
+zo%EK~^+cx`A=C8$9>nvmj*V~02m8N1bwP1oJv5Ym=AL^f2A5wp>vr-DKudAQqgx(J
+zA!V&H)%AuDP^FTv_3F(-r0qO)uG%RNG)+I0-^1}<Sbm?=OE)r2*clLJ@hx8uhW2^p
+zxRqOCBi0k&$gc3BymJkz4-yZ8{RU^4|4Pvyx^$_rG^eM~qt1?;KHn2BX-K`j*!v8M
+z_{yoL^4tRNcmBLpJmd<yF7?SaW|hFt{TYjjJW=rYXIV#{-XQ!1X2!QIK7$iHOg1K+
+z8F*u-;p5Fik03w8F|rxiD450~zuV;4Bb2nP-qNpa3%F0ZIKJudLX|UTSY+4(kc;la
+zPWMK2;I}KrwsbTWbFaAfB!>G#3CF{hD#q4$uWOVLqjVY`%_R@eW(mWlG<=(0zYCzx
+z9Gx#!TRZ-`maso;ss?h%eH*#%I@h4P>`44A{X&U9)rtr4=eXr{`dt()IxL@bo(|tY
+zw?wbJXw2gUA<Htv-|(e9@$VP<?@!xFezZ%34SnFCe5ZKG6)$b~lK!}SHk0(nlrfT|
+zKb-lHLHc8vb8N()<>Ck8f0&Jm_&b-fa>!H#fct9Zd)|0H2FpT&BaqA;G=J#Ytk;PE
+z2j4OMS=F%uT;EKIzc!^j@jtJA+nV%WHtHn(;mP9<Nq^|zaFg`MbsbcsKaA!GBmHq>
+zOX=Y4k*bCOzGJ%6Kg=*~Brgk%3_rA3cX4DJQN}%GE=CHO%s^g0=Jn-M5=c}hy92!t
+z1h-Pk6HXaAWBl}MFIip$zSgb2&tJ?CR~*!$KeSH~JxoHQbdS`4g<jPYYN@N}mr8KE
+zIR^xSPn0bF3Q7YCwp(_*Qktl_=2AqvqaRGwP<rxbC=dtvt<t}0OMrpg6?|lC&cJoI
+z@t0*uEz~IYO5lONGuUE?w4*uT3&Nw0EvGg=1ef2b`^8Q=!KJ(--#*<7hYIqR$25<4
+zz!a<Ch7m<0#J+N{xBf!{TAEP`usahCRIH!48TUs58_xPEfzCXX;Q3m^(d}`AsJ|0=
+zuAw*9`}DD1M_L@)oO2Rjg!f<xug>B<nML7)Ra6w`ECo=;eh;&<FJBwfous2Kz0AVz
+zg6jHFR5FfddlSf=6OY?ti*pr<3=n&23O|2=6;f9IsZlVb1kN6MSg{kQiKIIj?O2?&
+z!8z(zakDz6X!YY)<Cvy0Xd|Vw2rKh&fA{2%((*J&Z7$|8nDq$U$WJ)-H988(zV23>
+z5A#EQVGPTU;-kRt6xv~fZ;wFJoAqIqy*aQ=Jhm@-I~vkX1yj9rNrmnulaX6d>BytS
+z?Bj==LZrfX@1_3PQc!p-^XIp*3ZQmL{OH%J7SuYNHE;1?qam%XK3d?PCKPR({?Vjj
+z4I3utiU)LDVUNd`p;R)67@0ab?ucDNd)SPbQqusK^je_!aV`xnZPc$+=cmBu^0X?q
+zr-EVn)TXA{b9FS)C2%B(#S&Na$Lt4I-ta}35Mz^VI=u8^f6({$1+bmHEk%Ys1xudW
+zd~bmz;MLT@p_k!#czoTB&PC%TjuQDEad9vaC4~f7kHs1xL0*}bh6BFH<qWG)=MNWj
+z-|1vb+y#476m4<njl*Ghrbxi>>7GnH6}B$IRq!0v7Y!wgOlLywgCFyEG|Di3AGdi3
+zq{9XNnVO}wN*vL1xaIhbc06dyo3vKDD6C4}K>YhWrilOQ+mpn<nz``$B$*O=I*}Dg
+z@68CDW>VQ)%cPNJ{UY(_4fyZ>PMC)HA1OQ9JJBM9il1nc{_r$^9O;j9zYCK7xQCpa
+z^v6fGTS<RNanE3m^p|j)B>rm`-HHEwvxZf-XLo>FlwQujz%%4!@zF$B-3;W-iBn0_
+zKSig7DWe8&y8y%dZGmBj!w_AfA^y}C;vwm8|9pq^#|rT)q(3CD4I%yUmeUgH537a$
+zHXpyy4)=Mamsk8~ZHSDCUslyK#NhWJvoCKT{^zD<u9W`(?y9rMRZmg?>eC`zLc62@
+zOETwF%N{wzwi+0ka@HM&tQsy}eBcY$=|tWf5-7v7{X5@H#BQQc@upN4b7d4mb>sLy
+zE&xXMj2^!9;s&yX)G_A+L{S3!&&EteW1yJXs$t?%3uQL1h#faAgE@X8*5{eR@a3dm
+z&J#9HNMNaK<)4rna1}6Nnle!XSnBs}7RO+ewEfmgFHi@3d#Rye|KcUQFqPzNs{aI+
+zCH}TO3$n4yss?lIi!7A!(V6e-)d(b+_s1ni$rTlR82_6*kqt~+^@r-+E5Hd8pShI4
+z`GzBzAJ~o;nPBrPdQPuzy1~!Q7Z}4nKEl_v=ONz$3%c|?o}wv45}in}|Ng}f0$bJe
+zPG@0b9Q8A`9($(a-!+p*6il;Vn^*dh))6(}Zl4_9vriv9vrmxQ-6Vz{=+o`tpOgnv
+zWYx!-4rrqg_CN2*i}nK%_VHEM?icvbHXV)It6V(i<{;*`S_m2JDD_!`oj?*zYw(M4
+zSM-rAGP8Zv5iOPkc3uduLI>{dNv5)V3~B~A9?b4e$L%}L@8>S3L&>>5v7M$QsCrYc
+z!dt2ud>GF^^(;9P6wbt1S%3Ed#Z1ZjcVGcpODknQs9J%dlZ>w>x=#tSS>*GZQF&m_
+z2ztF81}D5>U%IAw_5sYXxp6ChTM9guQs<&slR%4>P4=>?(m<uF%2>iY5zq8B`b6zK
+z!%XWu&egQ}IL400WN+|8v^XnA_CYQI8hxQlND7aG=S+H^gpB0k&x+4$>rdIj?9YMn
+zyFIe8sH6Ddr1=_1W<`D?e)&G$UFWtmyATbF(jO-$iTH!>d&V9HEvEv-zLR}RGUmY1
+z!k@+^G!t;JGzTU4-9fYYqn|={ir|oT;gbEM5Xh0XPjBsz4czIO{?1ksiEXagi=TPh
+ziG^sX+T(w{#9=P;HBDnluvk21x^6ZfW+(+I=UCJ?=%4xTFTel4fAEi&#9zFY%I-Fm
+z1gNq#j|uPL1>II}U6UFl(Akzs;?LOf-(R=<zyA$v!x?u}4qX$HC;hRTBR%PlH`s_j
+zO#PEa`r`@;;t!AI$rArNWEZGO|C{mu{dH|wW~Qcf(Yjzz(!yvGN^e@DZ`OSZ8Y!Bq
+z&nl)N>l2i_!zv8G=kvm=q<>JEGx5KCoI{87|MBW5=?{HUO-O%un~R_HhaW~5Nq_7`
+zJ5BoI`uh?eWLD#Z6_$*CrywubGW~Vm{mi>q^S1WAgjfyuOsMx@2g^Bxe7==G$hryK
+zb4Az~lz5P48k0{tUkXh4t3C8NH3uH%j(u|dvLH-386J`4paL>SYtnQsv4Zl+t}F+7
+zaX@~;(9VQH5(SKIHso%vHUy5`J)WS!4>)y1GEVZQ;Uk+z`1kKFf)D6#P)aM6;4uc_
+zU4ym?;KS$4Ln6~wK;Fo0YWA}?DE75!b)awrS7z%KN*><>zi(YRnO*e^t3`DyCce+a
+zR!OeCU)Rzx$GN00rxepbs?hrkS+bYFdz@8x<7*xwYaeu<@hC<)`9>CzFI&K_|GR%g
+zcX6}Q2lJA@=YFqYgo~dQ<tqr@gKX2nANGix1vRHEyFAWGBc0(sm7Q!pkaNwpwChtQ
+z-hJdytW`w{-fO?%@`)=QU*g@(aD2fKF?Yv|cmKQ%a!Qv+JI&<LGd=rdsySg$-bWUC
+zpVkn)pf}#R)~krRk5f9DU95sBf0sMWHZyUU+d#;zrVLno%OvMjr2`1O@S%6A#}mCw
+z5=ZWH9w1^G$G(@b0^k*7XOeUQGG0hq?Zyi@@6{DCm>36T{)TiJ{!M`WbE~S#yGzk0
+zP4_3VX(h-=zFDV1tqg=XVO<Bg8jzIEwmjh5g3x{PJnPo22D7f7njs|z7-1N<{k_-@
+z3v&l**UH<&uYYbNEyl_MqpX`1ACmzv9LmiN{Rq+c)mMowT%NH1X5+WL`q|K5L`JXo
+zN-Q4Mmg`e}Yy_IPB&Fm}>tdG=oC!QWPFVeRr{L4EG^o7byl_7v2Y-lsd&7_-7r*s?
+zRjyST1!+&X2e2n*!x#Yv<G(zmnB`qy^uEj##6{P0;D>hzkeN%e>EyYG)Nc2mSDa5l
+zb}@qjj{;3m-aDJ(RE7{3y-20BRg{JAc_hgVjV53!)3!Hnc2&bD^Y=|lwK<qJw`Hm7
+zKs!7?Sh4p8MG1TrCz?>Zlm+>ssTsu_ehUwM?k4_+a$<@9`@sO>A8O+9(jg6?^VIj6
+ze&niw<J?QP*KC+UPE-@|=lK7hm-fH^$-Q~=#cReWSBanWhaDm3NPkHAo%rLqOT-_J
+za1wu*@nVAbb3gYc{yR1Q{acRG^w-SAgH-u8jp)6up!0Ft8EZ9Jq~v$_+~S!`U@;nT
+zji2m3s=QZ8{0|B?E0X@E!mRS7f0E!d>5toFW=VfoGTlS^<BZZ`(jPlqo`|nq%EDwm
+zuNP9QhlD$Se|Rb#VF^v&=T9EF=m*d9JKO%*XNGI@f2%%smqz|vZOu=$t|GZyt{2Tk
+zH^5#lc3J6{TKIu~;^uk5vzUgNUGGG32{b#r|AQ5$CfKSzXZEpL9K5Z5^7TQV6ey7>
+zvH7GgioP8ac{z6bJo?IdZTGO4B)WDPtUYh6!ABeD|Mqzl;xAvB`J5AZu>gfLvi{+Y
+zC>;#S4a{`Vz1^X1SCb#1X{Mi1-@ZHqX?@KVqsoSe{kR2{cR(?|yhYnRE`1vVpYCh3
+zB56?NoW?!ITlt{skFoV-lm_(t0)8Y@x`OQkhvzoMOVMfXA8O(OnaH~(dfL5RL%68?
+z+o`L%Q^H1u@jrQ5$U)hsPuqtWMuo2yrLsErx<er*KH(4Q-jF(n;T4N!2<{s$P%yGH
+z1sZHlA-WQ*AcyOO4STN}+S}(g;GXJ>R^`67mvF~I$HYLcGczuD<97wex@ZLavGYTk
+zQT;Bg6F);gI{p;OHy?T3wGs&u>^Sr)hLeCd>*B<lhsLO=ewp$|Q#wvi(ha+qQHw9_
+zoej)=XoLGl6=lAuJ_kpdOnnZKdjOA<3rh|QX`uf1%fp_6l|aqOLQ5k#8;#viIz!jp
+zibFQ%7mE{1;iZP>Vlf_7@M4|HT_rD9tghBj>RMfhS9gTxpVR(py#A9ufz4V02hppk
+zkF4;*pqf29jMt=L9qc{as(%+=S#mAhBX0rk-a2~vVUj)07bn-|s>p!xXD&5Zh<Lz~
+ze-z$FF1x{VwK;{9M<U^s_0-=iXCv{8^3(609JmXg+lEbsZ`;FvTHXbheEo5){(+@`
+zRvz%~nDmEYjY52F?pfhp$5MECv4+}$CLN?t=bV~$48kktGS443&cLtYVs1TurinB3
+z(sS=hm*TZ^UW>H#A&6ycX1$ob72lqqI1?0Yf@dBa+Hgzi#^VED`o|NiU~K26=*`v|
+zc=!mFXU4QYjOX4He2gs(e|@uhPCe))EKU(8{%zJwq(Af&*C74zSE{|FKc=RtCjQ>f
+z@`?ZRoj<IkKO6r6(jRj?k|X`GSTjB8k1vE}5r5B18N~lvHw*C}xA7(Z3H5=*|0vVX
+zMbckx(vb9rs@%jM|NOAI6UG*RhWA_}{*Gk%#Q&V0uL|iu__vt&mq}KLf93K5g0UY-
+zf7o>*i8UzN1m=xXk^b;J*dYGrWyr-y|A-qepOF6h3ilEJAG?&#lm1X4^mw5Bw??}|
+z&Wl$(zYDjp1Ufv;|0*n0tR=oTl@{^r7o~C4iiDXO0c=X`k1?ljL6AkIBMd*slk((^
+zG0M@fFy8gV03<v&{j1n|7rC_^dtosj1o`WAIK8>#pykIy>^e7HaL+?=2aikPaO#(V
+zo^h2moP9OQMZp<^SFW{C10gpg6M4o#|6B;TAd`0b{4GzA5-{*=5Y=NJI%S8d;Y@h$
+zrqjLn<P>~&K7;H?M;?w$jN_%dWQ@$sm_PT$WPowcy`LZLu0^lNqh4@pMWLTIXY~12
+zUP3Lz;`zI$1pCCPg=sq1L-)Z26a9uX7?zZB_TZ};d{DNgb};(@?EHSMBqDq_LO<^^
+ztY=UG0nt_2H%mLhBZKd#%sG9bTw^)e6k`Bv|1%mQ=n@QBY=dj=X5RuvFOENLdO!<K
+zkIom_jc+wfq@B3)J1rT@0)yRmj`?G<A(4WG2iowVpQck_iyJ&hcY!?Ulr5&U$G>-b
+z_`pX`yvy6K2LN`*8m-^g;=n>S&%BZ<4H6d2=Z`)Xhi^JRt#S1Xf@vzeQx~ccz8O$A
+zYGzswS1trZN*wnCW62VhyDEyn`#z)CKd;l#r>pH&nQLcJv31ejE3{eAY?GXKBd-d&
+zvj_M7dl&>IPCIvnOJ!rz)_}b|gHe#$0%)AIo)x~Vm=)MKD~%nGCAD~NGNAnRq89=R
+zxA4)e^w96qe)v<_VE(43H&n{@HQeiQ87ii`_X)Ro;KSy<L+|!xLib|_wm-991x`;k
+zuj-w)MQg@)Z7w-k;9n8<4Bk82VeabNb1k!B@Eb4(ehqiv-s`7%8$*L}@Yjy&W31sw
+zkw4zml`b3vex=JyajU{%N4F!H*UF*B>!S@*Gl{t0%!F<EP9*+c&-VR~g&VdHJR*uB
+zsib5RN%rc#T!=EV_uhN&k-f7=HrZs4$h=%g5+x;x3YA2P>O+af^SbZn`+Wa|_Yddm
+zIDR<J{-MK~O1Kb_^-(^{&u~VqFV3&)ob!e1FIh|6Tc+@roxJh=&*bsutqU7na;?za
+z*L_80<R*UiU`*=D`d#=n{#aO8Mm!w4Sz<={sttb_I4Bt9yF@TgtRVVf&gIE;*XO5z
+zfMyHP4^wWIlKlD6Pe}d_PjPFa-}QC|(GQg!Nq)S<wNHr3+7^r$eG%}b@j)5Onk0Ya
+zeixGeh^r~d?_RG;@((5auRqP^!B0~^Gw^<;U0fzQ3;Bp2C;Fjg`%jYJ{`p=X(SP_<
+zILRNyhDKA@N|B%Qvq#dho+ww-drjw@FCGs&Mf5{Ug)bxfpUJ}mM*>Oy*u7+upT_Vl
+z$sfbXOY*<YZYB8-1VwKLEqx@MVR$Zf8b0Ya{HX!AWS0oJwDu=x!B#)H!S`pwCEiF=
+zU|u1b&KwMm$9VdN>Y^p*jlZKM!bsX~&GPiPF7PaUXD%zvk64b0bzZlzN2`z97ij{c
+z;X3>E^JT`BP`CAb2j`_2X!q?FYsyc5%)gPDu;CGaI~5)`S7`@=ce8%Q>%&QC%ZtuX
+zTFo2r-^%IjvW^4Mt;3r#{@$p_)%`;D(ZBs<os(wdwcbE!L27l<DFn^+grDF3?-qJJ
+z5mRCI#RZvtp;i?f?*^YV%?_6-7T|_&H2-m!BTUQv#@B7K3tAldb8L8c4D<Zq*cyrJ
+zfl4RIvvv%u2rqyB7`9`iL}ER$0vplOgzEyAcCIpiBQ!TCKYA|Z0UKmeadMsy{Nv3x
+zo7{UHr}Q3t%5uvZ&}=Fc4z1~cL;|JV@PaYek(kd2d#wkO)_UiI=~Ho64~H|wW;FE1
+z^6J-~c;NE`|8#fD%VCI5Fu(E{VQ6vehnL2{bx<<np1@0!1-|t^*YG~%g+$poni9ye
+z@JV~dCfk2?m?73~*{R+N|9rUq_|jkv03UIse{L)qwfLzi6^KDMuVU4Cl!aE6R5tH3
+zb)&ABPUQzT>tTkrRuOe;8Rk@eEg>&DjNNC==yD$pVlCr}mllJ=Sd6Bhqak5)U}z=C
+z*h*Fan>f&i-#e&-RY3k3>LWbRUiG9G7lS``8y~hqpMx>0M&CG_ehmD#F?+Bt_c|8#
+zeYXG4AwztA-de%)bS1pezgEzp84c4y$KDE?>cMg!Cf%Re+XJREORJm8H(+qpEO|jy
+z6byjfC+UBsLdkb&#N5aB*Ca?ipmOg1`CHA2$U-tTF70#y?1}ESImgxxJCfaVP6J1%
+z!*7==8CQ<^WCrtF&29kt)jwkrh2yx>So_A05-&Uwv|kzWj6iqEqvni8^?0&cfMa|A
+zUC0n`8~9Bs6LNowk*qRm!|Go(xC6vnaM8<Ql7F|zi|B`3Pe^`fSz1E$<GqA~B>!^k
+z1j%nt(M|I6(7z)3q3Riaia&=8Aw!Z4(T^Gbpa0<TJ0$<@L%Z5U|98><^}jp&lH|9*
+z{UpCe!A(-{8JZyZVVwNN*Q`&r=*gl3$^Uw?kK}KA@}1=0w~$Km+t|@*?nK6;qoXtr
+zB?`x(p<@iu4+pF1iGKX|su9WG*S^C}^nW>dkL2G|aVGgy8{@f%{v-OL@p*fcP|!$G
+zA?L$#f4nD?WRdU(Limu;5wp>K;LbI>UiUAS_{{b<GYaVpeAc!|VDn1?R^SSFjgoXh
+zT1uw-ivTm^J(;BZNRk8n?2WI_NG!lSK9^6gt|egigUK)Vw;N&ygLH<_&2%^(Iy8}T
+z%>nn&CRAD+;D^@59t%bkyZyzbC2l+?oPa`_J&y`kBG|QH$b9d33oG5rzv2u7p^bp}
+z&O1*8Ul%WoNO*KZ`TKuc_r?>^41cX}*1ayERmvM25txGn!eVCz+bhwpUq4GsOzuEG
+z&CT7a_pMOxvc1vm@HQx?lO`_SdkZ^t%Ii3i7vpR-N*9UO-TgW+ujBX!Zmhpx9n=v;
+z4yECzb8ng0A;;(B5jq+k&~AIdN`w0%3OJCRXytzv6x$`4^r+@Qk;$0Y{4sCX7_q=G
+zDIN&t9S5t~N3VeUxfHqlPS)UfKYd0*gc4df_vn>Yr6l+wo}cbR#t0}{HEWeq*?~Yi
+z#p_F|)p$37vO3Ma2FhpQw_&S^z{{A`m&H;SSc@L69E}MBv9u;J%fG!q2;CiJYabD0
+zaJT~{O4eaFNBljLy#_n@?rWPkeg#u%I!SV`-o|rJ&U=+P7a|c)k%N`qmFPflb9qci
+z0ia~M@MXIo4?O6Re=PLz4tn>)GVDe5eL}j!2d0nm$FZRLsiH8de*^fJPGkDnvshAT
+zz(hMY0gIK~kCR?>fifSSe>z{Gi6!{Xbvoqw;-kEHN9aHbywWf`BSo--&o2tvIh+nd
+z4eV<lnQp10Z)d93=4K3l<JS;X(M3;W6sgO%Xu*i|CZk;VJ)OX3u?5B1U^iTSKZ0#~
+zB?2FJ2~4aMt-?<)7MN2V>Ve#&J#1s=Q}B{i?eU-XS+KJt82;?@N3+YmqxJTwcv`mn
+zzoLE@?8>UeWIbJtT`1cKLW7aeC3`<5?;|^uqIlrMTb&xvV9GG0eYP4=;CobBH>1(i
+zNj^SNzf#~>_&T|cX0e}^?G?$NJYhrf*X!Ak{2c#CeyDt@ljz5*MFm7Zyci@&@^7^a
+zlKf>gQzZW)C88eP7YMqyczGDV+o5-Qv#QQkYUl-DX6WR@%fREmBp+YH3+MvDTsvc)
+zfZAmSNdC>pX;z}Yht7lKM{^`UW==yyKXi7eBKq+;K5q+C+bl4z;7#)D(Sa?ZUqQo+
+z<nLZ+BKaee>>FhF{LvZdHw4ySH^F2n3>H68gZKti-3t$=gX3B1FC_yKfMKHdf6HIW
+z2pL}HM<rh!$Dg=4f6ts>9%y^`Z~m$t1)h*Qf7dpV4ZRV%DiK_01uWd$AG<SXgDBT~
+z(<wWqkWn<|!>D{TY`oXAA^+SSnnxTHTsL$8x^{9`&H*(L&CAS+#^ljRe+zBvAw2{i
+z2;qQdO5mR=vsLF&GZ4cwaq($dJf@HQz}wE@2X&LpC%&fS;iG=WLC=0#gOVHOXQooT
+zQTC-xIPWY4URxN*4apgS-uWt<dynJb$#uPQHtGbtmDVdao>zbwg9E;cBnM);d(qGP
+zyj_qv!(kRvw>-c%=9ThRHUlkwc(s@>6bf2Y@~=o+D4+r<i?heOYYAQ4vvf~F{|w9v
+z&fL-;IsnPt3;A0Q{FIGOQaX1`>oO|q%u#2}xr#)o74~IqGl6k_Hv#DuKe!vKUD|a;
+z8_Hj9KDF_{4pWP97+Vag0o7t&g|L1d@UKZyDP!{(ICA)+=mWFMps@*R6>S=WXIH7`
+zbUCEJb8kA8_bW>H`)AtGIPMJC7?YwmV(1JS#txOVZ8@Q{xB9Od9Q8&@2MVTU)|`Qz
+zJtxcE>Oe$WQ4}%c6^uXk18KQlPJEqijr@oR84R{GGTw8`#G4@xt2=J`qf?rDfgxHR
+zh;6`vUU)SY<bSP*X(jVTKJ_=G9A<AKwm*gMjvGAe@BE$MiL&=&m9vtT!t9(d1Uv~d
+zqJAwKHfr*^(ZLqVO*yN#==j5D*IUzdE8{SKw@MiMViaTw49<W|9<bc|;{o~q5^>xt
+zjY(js4`_LKNR38T3pl?PNc{Ct0!1)RaWuQyfDfxiuX!i_5F($?v+t|*0l&VLo{~(<
+zgnr-aj=rt0go9$|KZaQQ;iJO5S9&=!aX5qO`{_U3*pZ1<FyVd%jAwN@{)!?V1z&wx
+zk$WT>|8?9csr0-FO%EHCUFP@0PPV_eMc-B72lk9f=RGr#iV|7Jv%o0iheOEATZ;gT
+zxb&pgTqv+U#G1U^>Il9}7`oH^D<g2s=8*gphongUXNr$V{x*GGq90q{b0zxmznjfO
+zKkN!pC;3-cLrMOwxK)xraU<YIQEMPtdV75@;F|{0_5;nAodwVziy9y{Ylcks-f10R
+zQwJ*C37k@Gjwq?PoaCpgt0DOV{(V^?`oq8S5&h8Xj|$NbQx(q;{rGo$%H9z@KU5m<
+znB-qL@tx!!nzSbQUqw;y5dG0d?go(MX&|Hbd~ZJ7DMfEb<3H^YazRW7zXWT37TE2&
+zzF@8Bj#y7N#p|lp6J+1I8SGPJhX=_C1GJ0O@XgB@irAOjIJ@J^sfT+iXu~J0Bjun9
+zxS1&=(7mz`n2q|7zc9+ehi(b9W<EE9Y?tG`%s(Yz@@K-FSBmt}UZJUdRr56zUa>5D
+zgiHwpoZu@Pn7@pk%!sr8306f_-XKutfH~lLXue}N)c}QlDRw=W&c`yF$s9o&DL7nT
+zs@FbA4YadI{jf{XK|ctyuk|%F&~s6PAIE5YkZ_}al<B*A9H(XBVN}-yS;p=<_zS0E
+zHLlVH>;7VBeLp7EcO?qY58DgrJje$vx6=Me(pRH@*Ss189ZHaqn*Hb1zFy!STUnjj
+z)Z9<OxD-TFLI&l=FAUp^oQH#_9xd*V-W#B?VY^5F;vy(AZ|F%#V?`w=g?`O#?-1V8
+zZm;J5^o7Mj#T3R(T5z7WxR#wR7ps(yko(ZfqpI}BckSk!P?YAq0go42U@NU}yQEwn
+z-BgaW)qHFOiVB4@HyhMZBGu(L?__GBJ!SJYe{~g%=Ey7%FHl5H;jxA>ZLZ)KX37f<
+zv;p_Iq-)qHW5J25dw*|KN23L{XA#W#xp3_G%>8Ghb@0m11r;_KEhrWHWVqC+8Xq?Z
+zsVe;#2KMv^tc4}&kiEI5$tOi`<fvxNlf7errb~RZ%hzuKnX4*)>$v&|>{tHT>Ng#L
+z!{v??-voCD!k?toKjWc>QU_(k!^G@x&S_c(GLATGC&R<}^F$zipujo85P1=E3YIH(
+za9_uVd}$jbk6FVvg{mX>H&s#4rJMhPhRpyQ)5m-de_@b%@KRJ%kT!~FOT4uBPz{j1
+z7h{~(kVh*nzq2i=oG@aEsJ34Z!AwsR;s;J;LBVX*ZxI*MvBrwvR}H6Z=>Ei!Jbbeo
+z9+Hp_IIxoklHFy&*T!-zR6qFme5D5-YDh8p>X{9{OnLDMp-|X7yuW%_GY%anr4?4;
+z&P3rsW)z1G#eva8@y#TT5O7Y~?_73vDDu5*IYl2nPB?DcP4eGo+u2X_KXvOQ`PHWg
+zL_d7+f`;ga?P|P4KU~W>Fhuk}OU@_xztsP&C;G!L4UAtARYvzqq$fT*YJ={<tl0Sw
+zP9&<{EjjjB9ccRIhuqk21bjXO_sKPxqRz~8lArEYa~08V<{d=xXHBaS{m`nKmFUMO
+z#GQzKY(W=)_giWPqP-(U^0&QgB>5ZGgGl}q?UZvw|NGE08yi<M5#5j=f#b9-GW34^
+zEYmj%NZoALYA`K9YW_n_X(wut;+g*h4&0q3V6R4r*hEfT=aRW;OZj$y(kJt!e>gi9
+zQ?(x2T+v2?TYbJbRULeoeqGR%^?^_}c+nwEL=RumHC*MHx(QQHtHmU^+CV9{)7J#I
+z&LTd>&lAEGI;eh@`y#`A85C>4@<Aj}2W6Tq6+ZaLh6HA<7ENP30CucDyG0#?t17MH
+zn*Mmfw)%Z@<T{O5B2KS4gfaq@{TXA*t+Yi<BJQ_1KcoSdw@Y0mc9}r;)Po{ghiG`n
+zeer<!{%CyU?QWCet!AwCy;v<@#19|;;Q3QKSsO|6(og^S*9`cgd$RYA)FFyT2NWou
+zWPmh%tv7W!g#d(!Js{>EkEPG7|MuX3BY}1CrsGFhHrsv{)zDs9qnw2cv`?=9W0RcX
+zxC|Mf>%}}!?xX}5&)rC%`5OyEgSNR+6Rly|Z3}C9mK0nny2NfPrH3Th+pY5=MNxHZ
+zqvo|KGEhsV9|=XyB7Rz1Zt7+=Kt>V%h<xfia%!1-j+wF`mHeDC<CQ9yb+Yr6_U{ld
+zQzpnj#-N5IU|0vw=>&A<(TcE0P$a-_UL8>pj6rW!sTCvdX8?!Q$MxrBi=gCIW8_WC
+z%kX?ut)2hR2E1`t`d)@)0pcj3OUk6IMIOKZhDFq71HSx-qTlRcApY7e*DaiZRBv=I
+zT82-{Ry28cd!Cq=ZP4FTTXP?fwfar9NNxFifUF)W-FXoNK0FmYcsbk<oZvd_lv`zo
+z&igz~uJMn-xgyn6Q*u^V=onD>p&O2085X-AKAMQF&X7sZ@_K{pQ)_m`vR8p>ZP?RO
+zcN~%Tw$xN{haUK-38X(c$N=27XZN<D7@ARCac$4Lfv44VkHyC30v9=lioBE(WcoHc
+zwm&NyQ51Z-APKV2pg}#ooJ=c>K6hbp%g+zoqWEh*e!mi?6|p=`a8ZIjovdf76|<qo
+zaj!Nh_A<1XNN#mv$rW7qS^a6rz61>!bgkdo$wr6v4H_0pR0Ai?DWZSiMLa*rpIC9|
+z8qv>^^>%^ie-mPHoXay1kqbZ6$v9{PUM@bPdg<>C)-C?m|Iq&y$*+7=k>oG9nnm=(
+z5kQl5z0w<5CJVAS#7Uv2hSYK=3he>mK4(V%4|CL;Y1WreE{Mo3v)B{;HmZ>1ui`r%
+z;Gq=;in@4cv%L$!&OKmV+FAgVA=%gIqHxggvx(@(nXatJ<e4fkgX9)O|L~I3B++kI
+zPfPOuR=;H3T3ZV)hfMNSysH5Z6-*5dH)Nu>YlM}rIi)E5jkud-PX`D)BlN-OK?xz&
+zPrA}S{f+FdmB*b=kq1DWnXgyamv^!Tl24y5i8&&lMH!BrX$QbsLOW>fF9sfNvROY`
+zb%STK><pYVGO?PeUsS+g2s(L&rfGJcJh<dA!r|Lv2soD*o}J|p1B|cZ4kaZCf_z!}
+z^~>(Upux3y@9mr&BG>8LsJPY%N^;)O4c^E>qVu2I6GUquJ$yAbl<oo2<U7k~*sRg}
+z#t(hH!VV~I`O&a%k}TMIT69~IvIx<2xyFjU(#BK8%W3({EfAgLspKwZg9|s-wBBW<
+zfL;a`)2ml1(BSN@M6FQ+xWK5D)jn$q4vQrGmFI0hP{|BfpvrzKRXK*Ov3vcO23;BV
+z%RVP;Yu0ksmOdpcb!3t?5&UrOfk(!tR)R41r%0@n84W{wq-@M3ZGpC_ibaJa0J+ZE
+z{<C9t=<$)Ije8S<i2QZoN5@Hi^tES4hD&Ut-<y)Q>Y}_TN;Wq8C~m}#_L=8<y>C!O
+z`}pepTrF(D=sm(4mJWANvoD72$|)_7dG*}aPfW@1EZ4E-#q>(JzT8rm%4iI`i<@0<
+zUrIn9bxeirrsRP?x}x%8-3_F+F<qFyrh_W~ChSVLB%%j0d~+wu?7;ZkiEViS9pt5#
+zFn{f@0!T4lwa}H*MznlwqBIX3(YL^H{yB$KLMxA&nPtgC!VBfz47<E9{p}{(#ZHtR
+z1V#55y1>ic*ppMh%zeTa&oTYUWoZt;Cpo9i&I*|z&#18nt=@8IeW)o)xJDcuXkT1i
+zHnm0!?qR<sQ>1|D!mq{<J_Rt(adNfc9U}_3A!mAiQwXT7lT%<I57t_S>IxnKWUc=)
+z%FZbcB`SPrKILNtV(G6+`ilj?nN*3LgDFl}tePgqps*MoHW6+ec^L<MjTrsLq%tuJ
+zp>6JcffBe(QTq->M}TRjud%g}@xaIH;wOspKFCR_UpF&J7W_OwKeA%!goeI%{PoZb
+zMXeDxZ*0=bBO%IvTMkm~{cCmI?#WEO1g>5QTIGi2{^E1Gw}LM}>z{~tM)Ds{<|p}W
+zfA5j}-|PFuJE+Z&Ke@<Vv#Xpa(%rAASV9{OQ>ia$Tbcj`PH)NaIWZ6h{<C8b;sj5h
+z-o4*9EsWZJ&)vOhAc87|;>a$%;{XHd?8wa`03=yE@gfg*bSmv=K3{+ydLk}M^7Bp^
+zko@n<s7QXkT1_6G#3)qr<OtCZd%DXL0)9pVGyJ2Z%-bF$JU;%BVCI5s{_7T^TeL*C
+z(tc4iD~O|UA)O^}Z+#&3G;vn!(pB`l<xIk@6=rZDWUWL!uaR(g&V+Rdy(9RpP+Ch+
+ztPr9cX^_Lqcl}Hp^?gdc(Qy8$u9o1P2rO_UakOTaAJ0TAjLuiQAk570l^-IvLVs^P
+zq<S%a1>KOQekeF22N)gl_iA`#QAS8;?vL9l=%oaOsX3bfh<NbLHK%u>KU_Xpr^xpt
+z(%l$4cj4wT;h=}t+fRF5AU}?O$Y~=6yrs>}KPy;?@x@Qf`mb-mH|(p2$?K!wTT|*R
+z>3vz?F!$hp=Wfb@Md9n_CX?KN)u2O}kme6`uXs3pJz$O41UQ60*lB|kd#}BQqoYA^
+z$?q8Z1MaBTu;ok8sy}$OM4`iKYlZfjZi?%3-yfhdtqJ(EJlenME+m&l_(k~f?&5>I
+zDtf?UQWx|4j1x?i?yj8FbB7YqPDU-cp4eSxEmCd983g71`S!5f62-jM@cws24M`32
+zIQwR6;VaC1)9d<9__)Vizs^PtxOJu=l`6^(+jX#sZXXuK-)@$<>-@CE+aAY9f24Sz
+z8TFn!pCkRio4ZcZZGQ3K<6u#=NNOxRp>TKYVOAkLSEe{1x*7ndtL@bzr2_C*@9P4_
+z`_w?X?c*sv*CZ4r=avzna1)(so{xAo8-=Rg$dDOdxeE^qQ!IW}uEjHQ9Xbw4b=bJX
+zcI^j47$l>4)-57^3;GqzZ@##(BK!3rwN=MuN+>2;X|_hbI>2Ne=<)g8&jFU5J8j)F
+z5^!84f#00d7|!MO<x#4b;Hwl7zlV<m;eQWco&KyfK9v*DCQ+k<a}Bn0*Xq6Dw(l-$
+z*%1dg%Q|!RlZOcYb(&)L=K*beFE;L?^l20L_?v%z=Ykq;pM4TmdZP*omoum^8`fd3
+zy^0<lwHT;5z(Grp6@oSnO><*Oaj-nzt>)kzZTMq9lwfbkgZ~bi&4s+X2EJ$9+%cJK
+zfxWLrgPxXWz?Bi$r^Ma~i!U>729GyjLQ+(gX>~omW@UES2q)um*PChkcQfFVgpx)B
+zp%Ogx`ZdYF|CbcekGEZ`&DY3RWy^&B68*AAS)Y;o1m_TvKeh;y{N4lQL_f6n?-J1u
+zwHn2Ve(3$;KpxTmvyYdJ=#Pti%u4ior_TN&`mayA2oe1sgQG}(wO@-wKc4x<LG;5Y
+zp>(1jYwS84B>MGr`$+!J^QI*KMxi3fulnWD^S(n7=(cbh(T_*!f{1?1a>SVE$1(04
+zB!AYq0+N5iT9D+QW%eieTXk5Qi2i?U?^T$DmSmY1QdrBDC{RL@dFQCsX~gMF9h9JZ
+z90-?AXRhNQ=>Fz$&>d52OkP3rSFO<k>bG%UmAz{Wj617UpE)@ry+eYJB~!11jXJaE
+z6xPl#lx$YVZ$J!l2;9C_OUDL%Je$Xa*zNG+J3V@43jpuGQ=lbszy+E(d@WV;Nk#3~
+z<@oL|$D)@<{j);^Er9tY$p=uq1R@U|x1w*cm^O%ulU_U$iu5pU43KBS$3=#p-vny`
+zzqP}PsZ8xCr-y1tG`SUY*{D{%mdOGo&J(u;o64}FsvcQycrCOaDS3EFybaIa=!j^m
+zwZQ?Vz2m8xwXh)E8dW=N%0BGj3by6_-cMhrYGZd{i=Zr}#>91WA29CB`bT4Eg$Ht8
+zer;j4!Cm#SsVjv6_|HBiT9$H05V*4Ycq{G<qIS=YJV0lPT!-Ao9ZP~>TQ~1OmX0cR
+zTIGKxa7`R129~_YZodX)E_`1dpmN3>{Ptl!?i!HVB>2@}%~eo1@?+S9A`z%!+M+l0
+z9-tEO&7RUX$F)m?PtFpOU=8omg=YRD?7%X$R31?VPo3TT*6(ivY`-_ZZ%|1?<GFaA
+zjWrzYgbEpy7{!4XkhjUxEEAp!F#Yco&27l_V~5tzrV?7|ax=Y3ONXbQuM4&xY=GPS
+zoO3mwrerC9x0e1k`8II6!F($kZOgLUX&nB(MuDdW6GCiuZDG%b+q+Ma?wE1j!?!tC
+z54t?7jFm4oz!`6ocGiFT!$P;g47NUJ%)M?{77=FxGp$$)S^wk4^7cpina30{uiqcJ
+zPn;UC{x98g4^e(xOeU`@o$H8?aWO6rJu87AE8j;bAqoB*>b??L(}@4120xnfNr!AA
+z*>wV5DVSU|K5s|E2dDT+aXcK2g7X_z_ox%y5YJW%zoK0o<Y6fH`g))X|Cb%lbe-uY
+z&X#?Y@Z@$ST>89nCqJMHFBI6QzNxH)pC#<&PWTr>0@X^C_w8JKos5Iz&wH3d^vm|D
+zSrh#OP4~x%e#r46o#gK;^dR{gHv&lhV%K(}A7*!?5&f89>psyB_s2(&{C^p<^NIeL
+z57s2VzLbSL(I0a1_cYPZ*sM<ShrQ(?`tfI_LZTlB^^yFL`fei0|8gdU<S(DQLGnjW
+z%ai<S{q&a}-M@(9Q|pO-97~Zy^uz3|FrptW3Nj}W{dLlFB){CY8_EB}+?wQ1nDvb&
+z`h63pW}oKI5BQ9`UFvOo&_B&X(ZoktMfgF@W%*Zfi!jAI?mB^FVVYZoZGe*_rU|k6
+zT_<Xa`$sSQ3ClMGjpjR7=}k<~wI~6r#aU%wW}g*kI%kJ}$6GDQXj#E@1qv4B!~XD6
+zjvS9~&N&=t`6u-6ssg@x*YIa-lsL9<_#JrH`w9{=3Hxj66NQq_=@?bzIs-E4)3GiO
+z!r{u&MYXjTR(N6=Pzira#vgw#!q4B6v7gkjhZ`-5K(s6^Oyg=TI`qd$N%?ajkg@lj
+zTaa!9C&hjU<5v}!K|*=<RaF}fcRKyrwm%!bG-YQE?YN6&WOzHoSzF<n<mva`C*BTF
+zAEn4N##@BB?u@DXS5^pQj}$v1Fa1X-7_4I*sj!2SvK9wUt2;qNJwiF>A_Ze#Y+B0v
+z&<6otW<_nIy6Anb%a{H-J>+HBaOm8)3w}_)Av|g32=_Cr5ggwe;I1zU<|nUk!?^Xi
+zutSpG_)EPy=Qnx<?DNJW*sw1a?LpnWIQ~Es)N*0&WJVBp?{w#0^lC74=e{@<X%Pi4
+zp7Pl1ok@c_wijt9w=!`O7#n_9?1IV(hDI~%?dW)BP}xJ)Qn227;#~4p1u&vGptRLo
+zjU8H@gwnly@xJncTKC^=u=akyA!hA6keQ*D;85BM1vs9@p5b~b`*-IZRiXZt?EM+*
+zp0hKQ@RM_sJVWef+4yw>NlIx~{GFyEl6p}NmsM|nrF3+H*#?VQ9Jj6Dw+rH#DqZ$C
+zvsM?di3VWvO}?`^izYCqEI&B(6e}k9?Usc;mw?TcEM`u6_IS~OZsi`q0Eg#nv!5~3
+zz$1ehW%jhyuv3P@XW>8<T$MeSn;=*U?{sZdWnav|Lc^wy?&hRm?mKgfbG^n;{P>kP
+z{{7MLu75;fRgxDfu9PWav~Pn|)lnHW<n^%ZuxgvJdJ9$|P=wS)B*H*%ea#7~a%}Nw
+zw0K&$3`;H=j0x|QzyeDF2Q%h+D5^9?@_$cXCHe>CFGdjkIB#p7=pV2*)F=5Dj@FU<
+zzD@hS5&aoryF@>>WtJuSp+=%H(GP!Y^OOAY?f!v8Kio?p`D6N|NdE4VvLwIJm=*`o
+zpPraY^y9+|G(<mUWfma%G2eT#YNB77-G<~BRcs~sMcjf(e$lty<Lbge;Ixr0(T^Q1
+zVu^mNWZ_5j!_Q)$gNgnPW?_>5{;>s;pThSl$*&Q&XHWF|I`Y<V`Ft68Q_`&!<g-IK
+zo?{xOU`!1NmA9TWneF!5z3&$ijMBmagr^L}&wOzHapROf{q8vG(M1>SIB^u^JE;3s
+zULNR)UHo4E*a7hlzn!5!9*C*f+b^!vs6)|GxzO<UcGyH>N^fYx4mWJy-un=!0#!qq
+zJ$d9gp;3j2p&^eCpqt)@2jm06b(YWd)aClf<h+&I#5F${b_7VhIIW1^k9=HE6)eU)
+z>6^E;zum&igu>#3Dt<uZ_Eu1`St3dvNKg91lnK6%{xId;%R&0(7T3&w7vrIpmu6%X
+zzPNFzL4#|!0rS7Q#-(w&4LYNSf%80>`2Y6*KQ1?{8*`q(U4|CjgD<JD__Y_MI*P|}
+z%biHd&)!~OV(%VBndVgxskEf9BIFA?o<*;!-!#PD#{^sxtb^bZjl{9x_jYikt=O^X
+zFcsK#G+~>0-3bi68i2EW8Ctwe)>`<d0=#qf0=0SdsA$B?^;BC0XgkFCM{_0;3n_<5
+zP(Jd<8d`5^r~l>QWlrDqw@m54N#Wq6EO!t1@6*<u^6ofvD{C}-kUtP;+!YyPIIInJ
+z)$v?dN){HA*dzG*HsC3%sy_`N0WQ<NZyF69M_-f0R*xLY0vq0ECdi!I!9L?lI(ZDY
+z!2=0aPpo<aEyQ@T`F3yj*Dz;DbR4FKY_IgsNnHGI;MQQB#zW0t1LVq-Kd`thSZ6R>
+z;rQW=WNGALel~}Kx&1-fR?E(qhs~#pPSX^p_J966ctsA^`ektID%POvkC%T2oeY6O
+zT?daaEeGO%WcPWdHWct-@$s>BYFm7pd+l?*modzTQOuIsk&ySZ$w26XIGo)0+m!E<
+z2c-6|=KEON1kR*(y|qw!09ck?bc*ZFBT0j@NA%<^=&F5hW?@(`;NrqMTuGU*vefX`
+z=!t096*{3PW?29?>#laK_B7&(GRMct<_VCZ%|q|O`Ao<$L>}kI)(ofhUuUb@U&D5-
+z-{g#Cwg_pD>q!3UT{=FZ|JB!Rk{@_0G^Nm60Qs;_ma~@}Q6bkkS%+2^U~=?0$$wfw
+zo#g*brSp&I&vEhmJK|LV(wypcf=-5DH@+i8KZITl98((#u%o(Sbe-B3nzv<qsrNF*
+zY-1fH|ERxqAJMNK#%f0NKW_MX{-#DXsLJCQ6YIPO$cLACVy-v>AI|I#>(3s8+PDi8
+z+tI<G*oR%0=noVAyhHTIY@Hza|8d$7{jkAs@R7240$!6xL_hB6+KBaIYsS8Bh4WSI
+zuR(DW`)dk8Z~C_`6rN}BrGmT}*1aRYd9n1x2Dg8=Phhd-kEsmm=YWywccjbYh$v33
+z#k{KV1A)@4ny1~P@Sk_jtL9H#f<oZ~9k01VA^ouS%B9EzG+Ut?>m!m6E^yN>CJkDm
+zD)ElhDUM)}Q~P`8^vNV}&>?QOk){HXy?NL0+b9wrtGz#bx~dANetr1$*i<CmtY>p>
+z(jEre7w%i^bFV}!zVYWL{l`I{$!$iHYtum42)}Xe%mJ@IUKR;8%fVvt&4sJY+4%D^
+zU&F3a7p&8N759><3VnJ1q9uGf6HN3tOFcLnh(z{8yQ$B%A+a$Tbn|&K`oH_9j&uCu
+zCb>R9^@?VZ*?e2JBuL`!g-#auI72w?Af*{l>h7TXSRo101(OZ;Yiog;Q|`CaANj#8
+zr>FC}@~(K~LfLmM8WkAiV*BJKCp%CBFWm&f^MPCEpT7%sk?17L5AS@#8$g9wI_TkY
+z1bWvN!Zluy4D#m$=z=ZdaFpoR4Zr#%c)3q8@&1bpC}~#R=hK-4vNzRp4~{p0_|auw
+zW;bQzST#a>@uN5B4saQ49<>Cg?uu+te$B&x_kb?>Rt1cYQXKlZzZB1M(fS;^m4}Mv
+z*@Bc0_@mp@`|wrGXpmQ)<#LKL2zkUlW`^Ra=yvNV|BH8C^?&sKBzx+^J6Y}T2aehs
+zuwa_&|A`MyAAzd>hD%NnG{Cg9wX0R44H^l&W9oRp8f3gK&8K6R#U0E-4x(L-c*=P4
+zPJC4m^d#HdNQq5B^p|GOy-~7*a)*8mYS+5J&A^M#8-P7@dinb;XSW0NXN{>(au0(y
+zgxa-g2ea@xwLw<Ny;QtXVxp)O8V3tK8(4I0GC-TE?lf0=J^0t(`ERGkAKX@=x_0BK
+zE)o~+oh~!-1(h8+Z>x{hU{5OgHLJ8dIP*=Na!kAoo@?ZtD)+6&*1YszK2uh}t4moE
+zxmvFHyZ~Cdt=x!n#3W8qYKLL|34!m1|6UO0Y<M8i|8?vT$^T#W2a^9xd*AVcyK<nF
+zKf$V)i5py}!1@tsCdlQvdmhmr`iG0;ms+|<@*gHE)yNNy2jVE1?~Rfj&SKv;q+RQR
+zTU<$gJn5eFj<eeVC%d~5{Wv)E70JJuX_86w<9qrf|GvNgrmm7qK&Bkqv6xs1j!lqn
+zj+upnkjlf8M{WAR<ik>#T~~kbVXc(pZ;u{bCHhxP_(*>0ZF!;}KBfQg`7>n&-Z^!c
+z=!a;imgtB7B)pDOYKOsgsYtz5?oNWW*Nss)%MLZ@UQT5c{*pZ+Nbz%~;0T71;Z<e6
+zXVBf5!e`~Gsz8CJGA3ih3KU2uT_2td#O4HAHRcKze3d6F{X>B_9`>~U_=(91O}zMY
+zwRlelc++<0+G2flY&4WVGARHs8H8x6uIYgl5zEj2{fI`iVFj7f-Gwme{9LbbQ8KRM
+zi8iji8UdR{j~<tCYyt1GV#RCjC8IH0t2g6SH2~a>3}cgS11tJIgwt0Oz(?)Q@xt0B
+zsNnDP!+j(R?uod{iQFxNsr9z+lD<TumxKK28)D|5`ImL#ouEiy(Ouk_S{MP|M6iBR
+zD@Xw%144&goj>+kQw|1DMYF&ZL52ViJ~Esg(J@3G#S7!*Zp9zv@&Tp$-iW{RQ$h0l
+z#~dclhJZ7(hriyHwTFk>c%w7U#pB;>jlwebtf1@S;Z{`-YA`y+q0Tbh2OdV#l^j1&
+zgMQfDQT)7o8|03<7I=N_K)qP^&$W{^V1x|L$(M)YX9}zTS@hcDy<tXLzsJ?^XnXOO
+zqV6d0>eYzfKg&Bn=Xrr+L~|%ISo?AL=CBFanH<!mnhHRZEPo`7EVJ=wd@pT%OE<Lr
+zv>+$L9|&z63qt%X#!=Lxjoo?2Vjy)^DY0m32;^LJXvsL*1nMPn89Vda(RJ6?|1C^@
+z?|-R-=FcgSLmwfBp4|v)7)FrTEUD@r;9zghy#!5w($h;%>k{43KTf~#E(SlqW)tG_
+z?;abzo8mQjTucWOoJ(i-MLFWEpEiB(E6dQhpI4dC1#h^nd8whLEeMKpGDMtKm%}nE
+zXFuw3_~HMeHABu^w8r%xG6hZ@i-RwAL>$Z7z2N2c%o}&By&%u`5nA^vcR*Oqrod+6
+zW01CQ%RKL%4LVDJ)hc|2=+aTco%~p9z`JKr=z1(4-clPIH+UKYzhl=o&00~ojw+6v
+z@90hJ@%-Vxcic7jzr6NyCe>x|@6qXR_*^z#=XyGx+0+CTlr7EKDLxR2ZvH0ut3SW*
+zCi;Wtxwnaa$Gi3+uiYJiJ}!%xnDs_?PbN+!r1}BzyaIcopWR-Y<j){qCi$m!_myY{
+z<b#h5d*wnGys>hj5YdmPDIW%%R+obnVuK&_IQ-!DbKT%G7p>vO!Q=}>zkb?X52C+>
+zD~IG?8W-yif7k@vhfgiA^o#?w`<khrZl;0Y`#HnoIm6&KP0h<6Uf$rn@U<eMe@m~M
+z<nJ4AUnKh3;^&Bdc)N#e-+S&FsQUC7(T}5w7l?kST9--m<LC1N?&eQE^!E+D3Q;~v
+ziGTUKqiK8=OYeE*QFo0E#K)~=1#R1*4|3mz#gPNLU)LpRuVW8x7YOApJutwf>jTN`
+zyt>d?oYM#04~EKwy;m<4QxNaR^r<<sGH^n~YKTTg6kT_gm49L8kNg;Ux@dP(!Q8u$
+z&D<a5NL6femM%3L=M|-fxtOG5TMmiUaK`}be)24LVig9ny?@lwg({G0K)G^g`!gVr
+zuDa{_;wAXnqI@;mB@w(D%rz2iuEESUw#*YU$=GLxoQ;;I91ia{lbsF=MoF*Iot0U=
+zfOVHu+~4QfK&Cp=OL>1Mq7_OwN|h9aJSms|*vt14hH^h%=!xWj)l>3k|LN@vl!K7p
+zHMQiJ*>m^hL#uOW{&?y7fpcacEX<d+>WULO;w_$(&m4@8rc?3#06zFg7*<zNGsm<_
+zm&4W`ih%ae6c=O09K>b!df?!-K+vKJ#R7%n&_Ki3nF6u8e$Hz$R~J=dQJ`3T$qTk@
+zcxQjku(tb6thw6MLSdc=%N+u)o~JYeX3PHto)5T*MC#pNI~2sAnA!ghf4dwG=qA5&
+z)F+ywwZ-~n_O>c`JE%s8L$4SfTdL=f-KvGHR0_If%mbj4{7zLZeG$SotxrANYS0f;
+zJ1hFuOfWN17VfE&4>Wdj&!62IA`tYJxW~6Y%jQ36-_BO0!f%f`_At}4VFR=1^!$7s
+zWE*;*pF&U@@crfeP9ANIF8mz3(c>C~D^;7m=k>ZlwkajVQzr!HRUXGT2B;ymrMt}g
+zTioGs!8iI}C<Wk@^8DRbIX-YI)`xJ~(+@`N{O5L?*$*!izO4udj)GrvmQB=8W#JXc
+z_2u7$EKIYH?M&HIC-5!l^r-if3dGRxqH-`Z4uo2!{1CfSiP#>kJ~%rchz41UP8W-1
+zL)k*t?uq;=OmKg`n>||vmzbSQmX5~Z<;W4X6R-w{?Xr!_U#oyV2|bu0>IVL;&9EWV
+z(Tq=}{&@5K?rVbWdN9eaclj2{Pg8A4^1DQwXE%Rp2^u)+F3RT!qnSI5>T(;Js4lIa
+z<PS}&Ci%Bj6iNP^yBvRe&jbR(#6F@QOKM#={6Z;!+q-9pe*A3)5dAn^XPW4TT5yl#
+zuM?v%CHiZw&yoCWMg)Gr<ZzVQn(*>oX9f!4mi>6eFa|YBvg{4pI)g8oU)xf~v{8VI
+zILR+?!HDFidN)n-KhHNaUOE~FPl?_l`eA)NH_?xEe{l^mMBRX_#-G0kbu`1O=ooZ4
+za+*-5P)oa;_g8k0md{Vg_b_xbEQl3xIf>Uae)rMYJA>w<-8B3%N??G^?^VcAWwao8
+zsHp3$6aHyDZ=bVk4ZnZ7kmE<?gUg=Ea;%0~f#Q!H^(n<}=wS5Gw5RVCL57d-+npQ!
+z=>F6X$vA!|^ySj}r|o}H;3RtnIm>c3<lHySQ6Y5+AHR2Dnz<_uSE|v;Q|6W+MlF@c
+zW;-4T#?+sw9x6gJHI0&w(reMio#ca$?>HhERz{Y+hc)mdhx~~An>_3=VevB4#}<B{
+zb3JO%Qj1y(iZWlaM}qkknj7AJCCFpNhAK8M1xN@V)$iDB`v3p`+9TDM<X$mCD!X3^
+zxA!wa%Y%Kv7e5`qnxS*ne+xB`lw(uRfVv6NT@v?R{C5I1uDKXg%2{LXGcT!)4(ee>
+zKba@Kv?18P?in8iltO)}R7Qc}nTUOeaJQ7zA4JsZaHkJPAvYJ=6EzAJfG){kzf?>V
+zDi0hJ*_0`Sl95k3Cl@_o*yRk!OX~!07<o-dS0<qDp5N>q|CJ-Z8ppiC6hF{@*=Qli
+zAPgxVd(QRyl@D^!%Q5F#Y=VAt>v39*5%9+OUy`+)p;#tz`J_DkRUo4gM^PJ)i3W9U
+zE*v`(1ga-k0tY|j1JCQ-`vuc$0So1@TTkvdA!7dVr%YBhTtoMaZ(!=%0C}9{cfN$$
+zftP26*`8|JBHn~mIpKt};5&_mMtP1dIG?_pC==}pSxgz>WVbJ*rV^_f+jNA*L6^G3
+zbt8eI`#sq6(FW(=Y^oC~*T<@3|K2~*4~Kf~F`FiNKKOFf4<qhPS!mSK@^$K177liO
+zFB$9+4WB>fmfp=y$Ei~XheFDH(Z<AQlPhO$pfMhs|DwcA0h7>6KX%0sFiJy{mX~XX
+zgda)%WS_6ZWE07Zepf2+iAS6^^ftM8N9qj9wJm~wB?1-qDc8V9l|u07uU42@^*~;R
+z#vHRtWJgCm_JC~P^0wlYU-kFpO_Ka09*;?W1!p&sUy#Do#{INDxU_Alxbn&bD0m!W
+z(KE0@cAD)Z|96q2B>(IMQIh|$hTn(0<WRJfEGF0U(FVq;HW2+V;tb{T6a8?UJK99_
+z!>VCV6Yfn}9IO#f@>3nxAo-t|2$B4Pds7U@<Rj7LUGJ*G)IyY{bDN7#{W>~$UkkL%
+zG$KQ`PAEz3jKo%DNq(!H0Fs|tVcVMM54EKx`mr1EBl@v@n+Va5^KT_W85(ow`z0wV
+z>ahn-`X1wHlGD~tsUm1;!axUY_|kc~<k+z1tzV|>qm<Bkg(mEAsVUO1Th`((0Eo%j
+zeSv054rK&5lYj1V#1}2Yd{aieam~(|7y5|-P?2IFX<ru=X!V5dT-T{U<<5~4LWY;n
+zjdhmbW51nI9k;qrp1&}P;HK4obioT;Luz{~9}@6z-W2a=jy!y0ZzW3Ob_(>J4oKgG
+z<>=(I&U5?pGr@a3>4xV0iRkt(!6Lkwg_yNlC^sWx!B$hur&}Q<cqz9FEPg44?5nS2
+v*5>M<^@Mpr$Cm=&-5Oi+bjc0r$-4{N@|%NHWa%N6lL>b3T1k>!??C?p;cVsr
+
+literal 0
+HcmV?d00001
+
+diff --git a/data/models/heisenberg_ladder_isotropic/mps_B.f64 b/data/models/heisenberg_ladder_isotropic/mps_B.f64
+new file mode 100644
+index 0000000000000000000000000000000000000000..c9b1b1f66cd1ab71860576c32f14b9b1cd0feaaf
+GIT binary patch
+literal 32768
+zcmX`ycRZHg|2XhV5f!0ANGO%cCL=CKBua`R5uzk3$rf_kBYR};y|S`hj=hypk&;A4
+zLvN!<$?tI;zt8ut^SJKEea7>g*E!d9pX=P=c||u>6?PK`PO5&F=6M4r-^56NV*Uc}
+z_C6Xusr?FYx*ugb#AZeGyu377ebo`42o>x6+Hsc%zMuU|{?7m?olb7tv`dG$y~yGd
+zs&42o!SK0%@;0GsxXq}JR)jd}5Zrt`M3M-px*Xzpo(DH&RkE4w{whbcF1nJfL4zx2
+z#$LRi5d|>}YdR?Giqmob8sDLx33QeA@zpLm;{s1l&G<U=5C;-GILm)};%7qCFs43l
+zVw<yOGXGu){NB6-t^9Nns5!|B_cg@AfIh|U`SS%Z|KAx+Iw31!L_4K>`d1*nlkK!2
+z{ml^K=mW>#HT)^=Y8E1NB;AAfvr?bA96Sx(K6Oin9DN5x3SxMJz-tiy<oBy<OQRsJ
+z*6O+aziUJx*UC|x)sRrQv)~lRt&i_~w{BS+*bF~@x1qkXBN8-?)LT1BcER8MuFIjX
+zhQL&{YstchE+O{dj(zM8ef-CF&TSMoO+vWfQ*T`C4I&`S{?nAZIiY{Q({R!#5nvdG
+z9qV%=E(jj`ZqxPz2nl^>KTczZ*E7`?O8he=V)<%kMV?+Ggc%B~s>OXlz}dqoioDkN
+z-qSY|=MHAUEW@06anVp1ySjuo$A-eAyItPazm6nka!%z|UbQ6#o&H2BX87X=g-4Rr
+z^b!c+tklp3-4I;IuYvS~cY#}e{M?p5i+0P84OH!ATaY4ZKKsoEkE#(=d52DkxESEN
+zMQg}^<ESO_@3~iv{C)r2NIz_<m~*<l>l)7dB5_Wm_cHOL<M>zY94&m4ePwV;;R<ol
+zzREng<u+a@(Dr}+rVn0(h$1)g&k1Kgd9Cr72vol7w0@3)W6u5Z>aIG3SgJkghiT^o
+zR^<AWaRG`R@=sP2A^)waMdWubn)wmx?~lLQ=CQqg*#y^ADF5%#wrJc)nI@EFGK?^o
+zv3)rI;t@{vJGO9(z^9eVIP|BXO!)%e0Sz%cK=!10`|%lwjVj-1=`bOh9(g!5tSaDG
+z=>fz1F-M$j;qUQ?q-?M#82aBX+SlOW8R?GIccM5&S=89^yeWYtuNfy@Jb`PE-<lX}
+zl_Z?UjH5p?E8<Pt;=Uw*(IX1S|Cr3l<2d1c$>!2~6TDby!{W{JY+y=Ny=FFY3IB$h
+zU7TBaNZh-sb3x^?5&miM(m=eT4Pm0dT~s9ENpu%0o%?W6oA_A88`t*13ueq$(}&U&
+zf!ua}%)lcB)_hty8>fGPNZ)BUD^i3L>8w^aU%p+F>r-UE_i?u?Zgjmsluzgq9!cpK
+z@271=@kf~l`0bN>-xUU!6Pufxo6!FP@mZ?xSKyUN5WY7)v{iWs9vuv85!84EFs#X`
+z=F2^@|33Qj8sfhUGT(mHj3j<lD!NPtz5+Bw2B~qIuR!O)eeHTf&Co6PxG}FuE&QYL
+zHLuC<9Wb7m3>o3?0ISqPc2y3}XdEa}w{e}@LDNm!ya`*i!DTPrOc+Y<>0To945&2b
+z%C8+LgBD+7l!yIoz~-%;f<BaeIN8prKUt`~n{RIr<Zw1or{cOXJcH$_1z^VH*jKN!
+zZQw5Boht@kbD?7K`e8Q1bTG5CyFM(l43x&2D?9Zz!A_OK(c$mA;K85=HtZD;P#7%k
+zZ+{X3gWR%IGrtosusMJCeyK9(m6OvqbaM!N-tGF#0DA@EqkCwoddDEI{ezbl$6tXD
+zC&SByd4}Now5Os??JwXwqtBn+Z_D5%st<ir$>nf%_U3b2_E8|w7w}=b&rA5XC{^GW
+z?1p<2yc0*O+aRCC+@1cYd{}a#mPs=)1E}?u2=^Y201L;`UfzEj1r2tYzts`E51-y?
+zyc)=Qi%7yGEKIyJftz%|y1-Z%+&}U4>*u^k@GZW{g7!=~e7t^pY|73TY9Dd?c&RZ9
+zrZBAvmf3{E1AfoWYFuss4C-6{1Y2Ix4}M;?CjD^gi5=+&Ki0F6|Bgx_@;mkCBEMy}
+z3+abEzTKoB%xm5!{qS#B6!MEj$0Gkb=`H`GFXPB>K&OxV_htf-pTj?e^aDc=<OeAy
+z*GNCOC|!vB3vT(y|Gu&v`LA~ELw-zwmiDET3BF9jNc!O^)eO=P%JSZle&}Eik)Ju&
+z7WoTe?;^imDvuE9cMB{-{x@uuhF@Q2!zP0hLbArU$T<2TS0{ig3>v&D_@+e&eKPVs
+zeq;nNYIQRAyvYEY<#7hjqsAZ^cbh*hp!frOE%D9G`wz2-BZS)UrKs8PYN)$Ydbodk
+zK5*+3#mr2{;HHr&W0m)NC{iGz>+atO=Zsk-6k|R>3=4i$H+hf1uu{MNM>YgD%HH+w
+zr57=X{q#F_vH~g#1VE3MfiO13dLaCDDDco;5lCFU3Nh?ouSA9(fnk)*qt9H)xX%mw
+z9Z9A)MYx~hwI^uI0}j_hI~S?OxS3EGYIm_$y{QQ}M%=jZovIzgcIPHhKdS~jA>Tf*
+zD?O1@r;h#4Rz?=hBgQ`(M8PBJb07Vs@jGjK@)A{^f#E`?pqANY_%FugUDx(3fc%8^
+z*7}KY5ZEQU#ENlQbR8h1OT0a}t>=p9NBE%io9YAA2v9^t7|*wTf~`9;t~hizK@sE6
+zF5^}o0Y>?>l9_5w_9J86zzrPxPcCl!T?GE1=9JsF+=uY{758cO_81Vw;k##l-+hQ-
+zk438)BXNw<=Pp3;#5Xr@S<D#KlWt1n>N&DMewG}~!+Cyqi0+i@h3bv9C*CqAgY3K|
+zmn!>a_*SlY-}mZLAk)};M$N7T`nLNGZja4`p9L6fB$El)g(*(&%4&!2J9H{~CF{Y<
+zy;^gJE_OmFHjSNp@(%1<a8{e_ZiI$Z?Zx%_Z=n-iUgv)10-&%Yk(x{y2Qe*QJ8k$X
+zVe0VS;=>9rfL7nnnp@ke;oQDXqhpu4VDAry`B&ctfz>6;4>B8lAU<(md_blYU`_8S
+ztVuyc`z~keSK0&6);61OmH!F&Q2MgYzp)gC_lebWe)R)ks~1noP-{YLN6}0QjUE1L
+zO?Iw?&JS8s5`Ujujsn^egWF%zWr6*{NgO-7Vt{19TtGl>6YxKJL3-O@A!HK1a-;TP
+z0cdK9dd+<%8p!f(`TNZ2Nk90#be8l3aT?@@8ll?AAI|d``7akdLjLKNR?-jN^yZL$
+z$oom0^uzGBCFJ*U--rB~g};#h*S9UdlZGSmuc%oee^>Vl(ho682qTSN6uy_kiSz^e
+zqDbUt)7tX8=sO_);=`3w$nQ$b<qX*1E{o@8OX&PSYF7;DhcADXlYU5@RfYUzZr_lf
+zd-DqNvs79le^jLh@@Md|JqkPg0^A$bYx$CW9mg=9&7T!IM0-`ekK;E>LVGQ9PEC6p
+zKHz)Znnm{trgJN<k6n33KCk{aI2T0DmuhtrFP!3efVg-uikO@&xB9905m>nhr|rGc
+z4s&A^iC=BiaL0#V!}EGcP`lsAT4?DtxMus}$MxAdh+#I_PNVubrZMuWrILbUm><un
+zB|qGTNs)d*EF8#Q<&608B?`E5K5zM_UIREqWh{>hJ^~napr=UO2H)JI1!k5>_~vGb
+zzti?G9K%BA^REZt#i8jeNB0%NOJY<?c4y<jQDZiylWv*N_Lj}w(`kutJ;<x&ol-q$
+zjiEU)ZP*1qr`~JnskwuX3svQxyQ_$+vAj7PU3ZtT=q#{Rh#mwp<;73FE>3~ft_R;P
+z<Te5BlevGR(|m|dv69K4;}6MsAM6wuNnHCJCVN?Z3{+juKJT&P13cZW<?DK|0CGfJ
+z_>||+4wkJK)42W0z)=l_j|(i#XdRt=5J-5=n=<__u|)UpwvZV7)?$;=wcZGr9y+=A
+z7<UC+`Mz6fN7^$;d3`SS+9`*v_2-x%`o8D=3bOvRMaf8V9r4g~iY4rhnCU9l)xxm}
+zy~{^$l|dTK{1tCTD|o7xGdDG+4mw%<)-J2b140=MM$gaG0V+mWz384?NYizaZ@Q@l
+zdJ-9d%=|qty7kdj#rM7NKPj!vu>%$09HVLLi;P#`$;NqHZs9ewG!v2kPvSi+;n_xM
+zaCr$gHr(zFU+x2`oT07jfgRvf8)rWMxehRPWRGf~%xfqDCXajWX@?Wyv!=HH^+U;U
+z8xb$gHW07y#^6*y5A-^AC3wg0OfcbkWNg1d0l->a_P7R`LGHeSmeC_IaMLp~C8Ns}
+z`LEnE$BQ&s47I<;z*wVS9JHdDP|NTt%jC%*K>K7uW~m_wupa-lKtm~mek$T|Ns2~5
+zn|}6Svs?>MkQ|)xs=5daWw-q2E9FQ(SnfPQ`T_ONbkYwd%w3UxVp<#dg*~?XqWs7Y
+zmQ#gEKe*Yx>Cxcw5|mPTB7ertFyt4wco6wZJGcD!p-;#kIlSdxP(XedTK}5#158(o
+z^utq4yvYAi+#C55nVum(Wsi9>=_jA_Y#!SZv!??Mw7<pxx3w|S4_X(5NI#V0evAAW
+zWn2EK5r$aOUwH5v@_W>!O_To7x#fVJ4C&yLrQGSVm-@KXeL>l_-Ny-9J-#e!W^G(m
+z?o)vR^AMC7KUqO#l?<gSSOdqJUV%5*F)UC=g-8zN^C(HTLUD+#iQ#g=F)}Nr<)AGb
+zhzLYH1zkE<GTt7VhcY&rgKz0tz_(Ab5&!-Sz`N^=%MsgKww}9HZ{uPsXG*6X?{3{s
+zrLN=bZ&c2REfj-qa9t?txDVh|F^`_v7XUZEwjEVWRY&=5{If;RA7?ts$@Iswx@2@c
+z-X4g5yOJ%gakK{J#dwJ7j5mQJ8oM9)mGl5dg@n^QLfKHy*vv+ix&W$fRA=imu;DI!
+z-(=lyM!?3mfBqy1=Yk&L9X1U!VPJD}qWsO?^8|(sw)7ca#Wy!6Zt=8f5;_0wSY&Zm
+z1Fl=0T6^34;V)`qH@o6=z&m?-xYFMqwZo(NCeF9GgUQlkQf~8JI-T@G8|0$|AH}Uq
+z58KAE-6x8#Fw^Orehu>Ey}TpL$_S<-_KH^a8RYtkVd8%1dBh_%0;LZwr=xy$7H=Uw
+zs7TTqFuw;EC;Hzr{(BF;JUO~-LzMwuDRKI_X;+~9_AgRVJKXYfaXp&k#6jjxGJjg{
+z`ViR;4foY%f=%Gg^8WdM4bKMdJ)T}mfOKD$*q^@*hNnvmrkt4~;Pf0rkYLg?D8?ig
+zB9-e0XsO*#n##n2Jrce_D#2-Rtszf;Ikyn1NV5JAAC3eLvChYS)@q`9Hwz7jaH>m=
+z2AC0nQ53ef)}nP1!)9FxdHYY!Y73fp<w9+S?ejdSWOgG!=X^KdkC5Q{aI*%CWqAGB
+zb8`%GF-x*!6jy>Tfkp)hQB`QYym;URUU@ZWN7_U;=wGCbc?A>TNjc60?t7h3h1>Ob
+z+0;uE9|6iKsK3mf`x61@&VFSStst*Oypy`n=MOWQ2uWUtikL%x8}tRuk$<Uq8Tqx|
+zZ~22MjHDl!mMf5c_}J|+>4(KT!;nAuM;7u6X&yrUU|iwJxvrzA{4@!3LRqA9ZhOB4
+zj#23LUuIQApDXZb;3;3<Ddsua5Sa;E{;{r`$S*Rii2SOqo}?dC-I6E$kS6mc=|`@X
+zpaG)8Efo2MS${{9{vs<D<S)Ln<tLv{>)YZ`+|-*C5qZ6W1_kaJ=vuEdmmL45odvCU
+z$)T>n%H(~x%HJO5r9<h^@pZ=jN^gJAeeA*Nds{aYM{ZTux5iUk9mVg*z=Qb6f$4sA
+zrzr4dIIrpK^CI|fz3QCinG7IR`&{nzRRi*SbAyEngvz4HOv<DVj?EaUpSq?=e*T#I
+zhB0A0?Ih9}aveXuPdUX(rWsrl6ECD(>I6FpDIG@VGUU88Wli>18pl{XnNl7!I-zzL
+zIi}(TjSXj9wO&99%OP7a&<EP7PhH~WYlTHDX2pgAUC94VrUkW^=R+CJY86~}2v%)f
+zU(X^_n@Z&(BL2<Z=?_;}h`Bx<nS`cvaH`}5<E}(+pnaa&@PbAf@-sIGqkI_uX_O8y
+zT)=<b?==d!;t9^m?aR&X(S#bJO@|6xt6{F^v1<Q<2V{E%Ql}o`kG}Gm(F|%5m`^f;
+zeC<^-znj1VGu-x6G1tpCXNh9EG?xE*2{<Xo+(6Tof@k!Z8SQNzBI~87HWlGi7>0$^
+z`;z%6UuaWN{rv5Xcz>Dw`nl#2sCwXFypwht^jT%4uCwfglS9j_+4OJ7{0ko&J5awx
+zYE<9{mjA`87}k>4Sd&gDN`JXNC5rq;7Qb{;;WD222Y1Q(fNu#K{{mqI{QGuk&nR~S
+z2q}m?K6@hu{s@t1@BQfqylY&<0)9M$Iz<U4T&(eskufDke6RpCb++HRc_J39{}*=8
+zZieh9jiA<FI>ddh&mz9~9kShhpL7**42%9V;Hycz&>81^lw?Vqd3$<9_wF+oDdxEC
+zkV!k_f5Q00V2uF!{Kk(8b~FNJ@!zT@!<|4$gh^vFX#|Z2g(IE#eQ`#ksh}T(+kFlR
+zu_fS4$=)6ou0e2C+${2bYbJ^x&*^lsULy)uIUy5mc5O<5K>f$FnvK%RowbBS?)9(S
+z_x{RhmlPnsFXbQdt3O&s{^c9U57>^#kbc<j=Sup)?b>|gZ&uAf{#QG<{DVw&U0jdJ
+zc~050;CX@2clblqd+a9aZwcuOWNPM+W`<+JhMOi@2E-7*IP!b3Z25)Pb|QbTur=w2
+z?t-hNAC~wdKk1_Q#g`Fc+H=U?Gc$wy5-wYQvx~R?=cfp;w31HBc}9p|`EWV#*4<L%
+zR@hTUwnM?rFB1>v<+;)5x)<jXV{C~~%!21GhV3$62nPRgj@_C6=L%gvS3T$6(8o8F
+zsrpmtRB?lu(eVd)ngnl}1@+E=IPh#UH}jugDU@8cs!_O~119DVu5?{O`(l{SxpM>-
+z&TPayVuJjby%tKPD{d1QW)pPwkr7ck6zeV|+77;~850{-J%DoS$GZIEN`PT&yQi-@
+z;TVPQ>#sa=9j8!xaJdl}X2jev8i)VrwNnhu8-mAvsYg=@4FX@bP%qKb?a;|4tT5cE
+z4~;)h)eYpGF;B!LLw#%Ezh<(2iv8ne^7HdzOO1pn6Bjd=_7k~a@#Ys^Wx+sU_utpc
+zBdNgEwDr80VGumx|D`!XTY(U|ex7Ih6-_)`lC#dQUzGT7w&7hfM-jNc>h(L}lN)SU
+z?KC!fmkqbCg#;ArN9(_rd5JNBF*{jN<W8V=terC2T8|IO5g5g!FH1lhk7K^d7NJlF
+zGD3ej%cVpR!wj06Z}WS}IA5Z=kc9GqOkT3xO$nN&IEE>ldz@iG{L;B?lp*B<`DYGX
+z6kTlwtV?U}EXE;Rw_o2!YdJ{fx7i5oBJ-Dqv$WtZ)15CLWo{#{Uxy|qqH&-Za>u`W
+zEm~Zc`rc4z8_VT;&mZJ@T7SLmoB#^^|Ljjm^@h%;vMZOkLZBt@az#2<DFk014H-AN
+z!oht!t9zg1g4mv7)6mzpkUeDkVv2G)6yj!mK2&|1*xWo9q33lU-~55^={#;uj@#Lj
+zmu}#g0z-lID@z>1!cTBAJ;3*xhtQW4Q~@{NX~hHyTlnXegO<5&2TY?WuGT3^ha4L}
+zGd%=Hp#jf#u9m)Th$VUaT<+^6{w&OMe*ZTB{3BZgLwXuP)+~3S<e?ha*0B8NTTCDM
+zoRE4oE1T?Za44k%-|Sq?y0Ab#|A;)-X3Ze)Biw?gs__DtRbw{yzQOxI9P;awJV1W2
+zD}Rwc+c|^ugMt5$A7meLA^qUolf%g0sGNcP6oW1Q=#)Eig`E-JG}|deb?Pv_xtSU+
+z9B>!k3=7@S!E8Y=H5pqs^PuNtrceC$2+zOq$ZsMRi2O_&PRM_N29kbo#$c87gO%lP
+zq#tbF75nk}Ml~)s{RR22hqojDw9A&?&3YF3F${C&5F8@Md9E#(jQhRJm)W}s41;{%
+zT+q6ZcY(Eupr0$gqo>J57@nB9Vd-%jh+ngdVu^}@^-px_Z0;4nIESmYdzdZ~GJI@;
+zZCdJt{|lARUEU%D%NtvLj_xA($~r6mf^aF+@QWAItu2L|-Je)(t8593>4w$4&$=ki
+z;uJIp3|reSAgqC7lyf4#>m^WJV{`I2`vGV1ONlRGLCp#GZ;3B}*OPOrT(nJO`xPnx
+zxlUjq0&l&^?;Aa}H6+4%1sUZhQ}BYJzv^Fx-vP^|3A#s=A$XlZo#p$ZG00<{K6@`A
+z3C(|>w&$pxq=rBo!|Kk4ogKvY{&dN>`=y^OS7Ez-89wz#^?Bu*I&c&`5FY@}5On1p
+z<<49eh`CFW4kt9_aR1?H23IL>Ab9S>`9<R*cv11}pzhpbP>>~dBsbs^;S!=an73O4
+zAGe{SnWDq-_{-{PbPV?J%egy`EX?}Abrxr~8}Gtk#@#4fW_J{*Gd!%AMpOWvPHq`f
+zUK@y6H!%#9MiPB*YOxdCwgg3-=j6eXN?a!3UZi?z7U*SoLQ~K14jQ&T@H*R-42vaY
+z4XNbn!C&={s@!8~$ftjx5~Z(pq2EE9+!~3*lZ~_qwStfEz+AgPQrjE&JKmDzbay5E
+zQ2&(@*4qi^#}&7=KkI-&#Z;2d1Wdqs+O|G^BU`9Hkx-?Woeau^s8@XogMhI5xfY|a
+zaPWgZ99zAc2<tIf@u&JX;Hj37`E7f9L1>A~{mj8gP}%b;)ycC2(3;&1(E1ky|BI$N
+zAhW*#CWl@wZ<@=5k`l!X<%cQ(&Un``;%piCw3qp8Ax{jH<yL$H1KtCtwGqxW*%~O;
+zFLLPa?n=l+XQj9~*#J7~ey}U+^+4l+jo-F1P9Q6j;UJCn5Rgn+JMrgk4o>}PI$b|*
+z2=b4Ih5T_TgPoFZ4aZ<DsQTQO`mLo4c#Qm_l^;j~SkJLXk#rQm%+L0?MsEb@98=bO
+zez^zkw)%IP^s`88_VOFq0%p2+(htW|wvm3=zDF7Pvz|sFzf%1+<Y!q9B>fQ6cP9PN
+zbzy+?!>jet$e%IxkB#(i)Ttx?<)?+nFV$j#{FinxAirfSApP)`#(UBaC<)x8A1Fy%
+zB0ufUZ^)k|$FffPZwPPsJzRQjpWRh}ADitW{h%^Bi1dSPR;{ETdegr}{$Vy}I^-AX
+zawh$kYXy-%9Nt8JE{e%l_tv}M<-yqLggTsHdXXa-%66O}Qmty=sa+)YC3T2{jAx)f
+z@cg^C*CW8)^EN(|tQ2VP-lylf!wydoxD)oP_91?$U{0D*#|d94I~0+1C<F@SC>#Cz
+z6$jFs9IwPo)dQo0_0@Oi>S6jd`Q2Kto!|%kBU(Fl*1<jgkB*6VXW?~J4m{0MPw|$J
+z?fWBrvhn@D`df_dP5^($QEwJXBlvgO#ZdDh0f6<Fwc?Ipkkc1XP`O@#V;=)q)0%s5
+zjPm63&vo*?{;JmMUIu<-iJGM{xC-vgNj2=78V2&m%?l(o+rX;AYV-=#C>)B>*wOCM
+z1kcQ262glQ;nTsc;<qb21e4Ul;0&z<{_eA(%cqNn@Z&dFJ<R?q23a%z0>+GEz+ThK
+zI<1e>KuFf#*`LvAgvz6=<X!=HT;iVAg$Tl)__*t^Lm^chNcp_T_9n#{ejLxVt!>MO
+zzN1|kUL^^j@xuGkga`s;+Iz;1Se=2#Y!oYl(kaAwtamV`!X0Pc6L^~|Fo9s3_K&Rl
+z+5@^qf6)YA&H!Fo_VJmeAAr!nKCWu@kMQ)Dk-3cYQUaq>;oPs)N?=U=7aMIV35=3g
+zGCvoOTN|X}Q(xl2nUwWp1Ltn&^RzOXTC*H<ggYC?i8ceC$aijEHwNI|Pf)Prtpf0m
+zE&sBT6AQ03?r3RgaR$!3OW(iD#XxiWUakR=r_fW#%jFXL1L*W{ljpl{4wznKJAKqA
+z3^<i{e@hYQgI9R%94Hz=;CSL6>WU|(u=v2fX|>x4kjY8^*0GKlz@<jn=eF}XjQ<?6
+z$m5+03aQW7Ons||3j2>S@V>4FQJm#DAGeQ#Vkw5Cil_*<a$N-I=f8p?za=yIMXDf2
+zEnI%Py$!r$NTzp9eFo}yURS6kNf3uD28_d_>!Be3o3p>x2Y|iWt#?>=6HL~t@oeX+
+z15DJT4*Q>VfWXg6KV!_wKo-qV(|wm-XnaigmDc+qSSr$t{QveMKUles{P5rAf21G0
+ziFtwiY(Y<u|A-nDFX`uPp(Fip)2NH|1Fr=K(hr@vSZGK;tBnxyUoX~0{+iQ|ksl8T
+zMgCz+8RVa1I7IqkUVj<shg_qri4{>1z(q<J`FVbcA^!}2JM!1cwIKiM(00>fTtRq$
+z=nUxx^&x|#A67`~kba;&-G=;MX5S&dNP#-?he>Vu$A5?-|5=WiDMvv?FfHA?r*rKf
+z?(~~u$?qT=5p++7<9R9*9>SY2#`rW4oY7$6nEho1Dk~4~UW#>rzvawFBDRYV_GW9+
+zwmE9}=?g-tG6uT%QNI-GYgf%6ZO%1^X9m&W5})eA*!P$4EEE?DDJq9XqwKO96IIYR
+z_+E}H({sqw)lJj#%pCu$nyQq0>JIVsR2$DRvj|-Bx4GRenL6+ZG)elq#Din&k+w#$
+zao}9Hqqn<HDQJ~sH_gxW#i>5>h^A!L5mcDK<hN_q_@>94x7J1hQEK3!x27=y_y-*X
+zGnsl|yxg^ow<4e69lOmLTH8T5li+kt??eTBOuxF6>w?Ld9t=5t_n9a$yWN3$zbg*`
+z?^e%?tBK+VOgnhWy}|*_irajnUnZ2@nJbw;><j+1xmv$#dPJPReo!NR`wjeGsO@aP
+zygJ_C7kGO1nh@?!b0ib$mBS&<7h2u&4zTnHgS+gDPRMF?>!n@d72w#3@#XimgV&LR
+zGuf%ZL=}zv<>q=zqR`UjXQua4Vmz>TnDsy@*pb!F!7(}vJ2#JesGTST%$275bZ>PL
+z+z;#z4qWvns4ye8ondcq4BLHMr#>C0Qt-ZZTcM2@&6k%D{W=Cp#kQIAz8-*t#&tX`
+zdlXO-tny~@L73Ra_sk~vH8@~yYby2d7N}p={}X@dDV%87XP15>5K<d=@+`YYgUq#R
+z{o_fYP*;)QYG%&>tZt#_3T1uZ*@?*AXTO!e3kOg8q}`){wVyAlZgKa5QV<;Uh0Yg-
+z$le&|ev<@t?)PmCSImWHKb+j#8k`Q5)+@9BnKS`=?Y7Imw-tj-h4_%C9+hC?#I_B6
+z)p&xq92u^5Y#g}X`zz}8rWhJrUXD6-cL=z!-|BiQm=9l-PF3+l_5ptrT^L@GhO<1>
+z`+n<H5zJjsN_3oRg_1);Cu{i!p}2nP%{bmvAQ8=8uq$E&;ujpc!J`gP$ulw1J01q*
+zoUr4f(;e_ZgEjJhEx$?nf%V2-(hs=mI!Hg9a%@8Wvh!R1pSfH9(<`Z@AAD4kA^nhB
+zwV(7uzE`EluWE4}`L7K5AiwFSEk8YN74mZrwj%#C;Skaf^J@A3UQSKMuc{(H?5CMS
+z{@eUZ$j=yHjr>saBl17JC9mbr5{mB}CrCdyxTZ+@K@2!f`hm=KZ{#1T;zfSpbu;8&
+zk3KU>`b~9cke|`~n4SC4`*4O@NkICc5<$HCTjwk%gda6OBmTRZml&yCJ2K!I3t#VC
+zO=2`lg!tV4f<tFZpyFfC&Blfx!o~CBpg`L>LRIzgT~lg%Vq%$Jug)V1jP~YkZ)D4X
+zJs*reXB~EiWnU5>*>je{;`@7aeRJwSR2;YD;DahyeiIMcp_4>3ckW<5uNFy6)>k&G
+z9SbJ3dupyW9c%{gLwuLLvz|fD+VgK8D}97|n?I%Zxs5?BSL;8mRL=>juCl6KSIP;h
+za6;g)P9;IrwEKG+XCXnUHAy+M-U=ew6#I3SbAgETwhymqn}Ds8V|f4e26)~2FuTJ1
+zC=}U#_QKacG`P3ykmHZ{k3ozz-<NEmNZ@`W@KU0_8~k%VLRZsA3GdQ-dS&LZ2_em}
+zyzlleMSRXeflvER2yoFBs<|v-2o0FisT4AOp~0}5q?^Aq-nD3Vz29Q%d=(G33UOZ+
+zzINGti#R=z^nle9z2~5N+GC7crFYEz_k;jnZr`C^T#6w)4P5xJ!~Nv%A8cVd9zE9w
+z`#eRzqn-^o;7RWrIC*3(aP!8RXFA;!e5FC_r<V=^swrVl+c|1r(c51tO(i`j|8>i)
+z{k|FA7#zbW2fCE&i2dQ*X8&mxp>nJKr4r!}c5`0RGlLz5J)H9kUSOE7#>79<9WM5=
+zA3k8}2^+1wI9VV@n5XhMeB3xgSSd1a)Xty9H?{At59vOJ#`C;d*`il~ZPlR=-(?>d
+zD)ro9p{f{4Tw72#y?BnSr%5p34ly0R81HdX3%@S>-nugo?E?!RzHtX%d$@c#A-)Yd
+zYG1ml&5(rWrHViGo_<cYpC`qthICUls%lYto4R@MwkKzfy<8c9PLHDh3+BiqD);$a
+zK7PLq_DWGH<>x<x>GtW3FPTe_|HWV%>bI+$ab(J;+4~3|EL}N9y|T3rv?nm1cvekM
+z`oTe(KIEU&g~-or#)bT=`=?l|nxycw&y<9?D`yFwb3WH%lhuiH0;<SQHTV4*>EB?G
+zKz?XfPWpkKqWpuDAO}?ci)AfhdrEiSsSCGpqCU{tp5Bf0oV3=vLCk(xLH+`M732Hz
+zxj4%{iU0X2dLJO#@7@#n9F^n2=ZC-2J4^b3&0h(Np~O6#J<bvN?Kj>jlKv9rJme?$
+zjq@*}{T^&=HifM3X!WBeJYZIA;1+uZS)M|Ja4r7s-c19Sp6&R{PUHKkrorIrMAV9X
+z;kSk|^$UBPW<$ZgSIu$BGuQFNjL$;0lKY8W@rM=!jf@G8Ck@Z9R@??s-OrQ%6O9Bu
+z6JCqc@D8E%PGB$dXBm7V*6@tHp8;z3eR@k=;JT|m^>#}lNsv8U|FjX=p2f3*4+*}9
+zTFT`O`GjGQU;v}`0DK{ESov6_G#c-@;|VCuqYFprFRn*Kfo*$Dm1HFGcU7^aY0jS5
+z;qHd*IhhGR*!=d<bLazvFuTaE-;HSenS3dz{!&#hGC$p_y*uG}Y}dN5W-KZX`=f-n
+zT#d0zp!?X+m8^Ml=eQJ@-Yjd^;jskY-j{E_n0JOnbB7M8(eM%cw!4Q-CYcHA{OB-!
+zt&@Zd5y|y(A_&Coc-rN_oe0y_nca3VB|&eibd|G;YQ%q>WyK}zKB)dCrcJpdzV~f>
+zYqEGj(V?qs0XpR8O*}Ce9(Bl<(JjOpO#iG{@(#-eKW@zqN_{It?QhU_LE~@t#~+o$
+z|HKZLG-07!88#tQZj4q195W+Qep51KpE$!*cU47PJrl(4lUaEl6oKA<tR8JZPWuKQ
+zd~?&IMtWxhKJ{KrNBCI`Dv#dP8y|g9$T?)Q)DZoWjYi$p29}u@dZ!Gz1Mkf^+8tGT
+zKv&XuvZ3v>94);t=Vt~@+~#YjvUv0vqR_vSV`F~~_;e{`L@_u7)_)8fDbR}oivIW0
+zHam6ky|og1_S2L>yDxUQ8oeu^x?k8`$ZG|24zGF>m*Rnn_<J7xBl>Wf>ixwsp-NES
+zJM-VR*-&s~GDiJXn-lWa1nZ#vQa<M(($Vys))s&N$?a2DWCbq!X*+{;ssllZ)S&%)
+zpa4Fw3GaWnW)6BO9XA&5-UdPudk9AMRuIovS?E$+40fn29ocuZ7UY@zW#z7`1X(?+
+z`)7*^p?RL=KaqfWIm(3t$RBvW2>BJaCn0}?JXLOXq6i`Ti~bc$xEOx>&E$)z6Q>C;
+zjxB#?WH9o_%LgETYIW+(D9=myR37pJw>opu4{If(NIy_|{fG3!$+{uZ5Bk(!BmbF|
+zkI2uGUwG+%ew#B}?@QlnZ>|5)wATn5%5If6mSqGB|DU~2HqH|-(^-)}Ky2j&>EDQZ
+zq)Ynad44o7vbRFrv|!Q?XR#R44;Pli*|_T}VSF?-%WP30;IYJ{Y(6G6cwTSfvpix2
+z2IGrlT&DwoVfI@QP77-gdcrj!%}t4j=hZWnn3KYNmwulPKB!7Gg?&)E-ct@zFGQZ)
+zR~`+zP0U5@B0b=3uKg_;Ia)Y-YuDAEzz)T)gq0pXC973(dQzHrS+Y1UyGw+OKYDH{
+zV|?!S*n<D(S`c2R-u9p^9}YHVQ@*a2qVbnH@pNmR)}2JDgu->gLQU`}Lz@ZCD(tMJ
+z)@Vq`@jN)l+gk+PPcqQ`<O_q$yo?&gS%ql-&+1nRs-IiXlRVe-N4u&8=eJ0CZoS!r
+z;_Bn0G+b2pTF2?R7&(!%)crqjU%2`vJ?D0cF?^Ky-TwYi2s|*UWV`RaBCc*V*%!hg
+zj`L-J(K_ynMCOhdYfraC2!E#UIayx|9mb=wWS#t>eRp}=mDbZl0Qa9gKjOCLEmQwR
+zBGE(mMxMPD?q<!fvfcbLntxeWJ~db|{aU1yrNECxx)%H6IsjvW^2kboEAprH`=akL
+zQ38-ZZRk8vyUW6CcG{k}x$-;m?@>kk^{(Q(udzE|EKhmUW3C3|+MjOOQ=Ny_|E?D$
+z$hmJkmn<h`xh0dh7nT#D{4yGqXJg@w*JBQ1Q)*puFH*c0Y|mVQ>>KQtj;3fpHd|l%
+zEF&Xmt!%Mq^p+1de#Wxn*BxGBGF&DI2n*mE_YTJvO?f~k#uM9fZu&#oka7NzWOF#W
+z_8=_fum<sczP$VGflzR#typ9=yA-^s?{|o`_5vvebfMQHVnKaNeAX8qC;0FCm1&`{
+z04OiFn?Eli2K-m8&9qaD9gQEqVmR^-)KZY6zRMIh@m+V{oQ@`JPtWVHY2L-Hvo6_b
+zzjOdC?4~g}PXmCJ{N<x;+g+g-^@q_iw`Q0@!{4IoRRQ|q>FWgdwSa~_<vHtK_Mk?t
+zIs1ElDty4q^M+a_QEuN;ALO@>=S2Qrc7DjegJZ44RE`_Rc0RHAEG&ZS9A(JKxOSLG
+zb~}Xp)kjVuzvcTk$iI8rI|CtiJ={$il72WW^NjREyU1?R4>fgmkbYQa`;_#98EJ9k
+ze^R#PKXYn3)&Km5haZ#U)WqU}#>+@_K!=bS{FD3hz6voP8l_v;Y(j7tI6Wl&Txa(o
+z|EJvp$j?4DN%}zvHS)t6;a#L3vhC3&{qR(O9q9)@=hV~3f40b-e<W?%ICl#wz7!KZ
+zqGAtWjMqc&pQ=Eyz47Uhpu_l;B>&9dBoPA2=W!J(N#Pq`1<(JulLSo|*Qjc<E<tQ)
+z;l8+K2v`qhvRLR9#Osw_{JQ=1BsqR*AClB@jWf1~pC}m+HGhAzci%chU|5{6QHL?H
+z{9sLBk6|iIJ?=n1^7b)!@KWzeJZBC${x;a52sHk2Inrd>#CrAuk;&<#w9m?&;BYv0
+zn2JglZ;-RS5_>cfSOiWoei3tlu8Y-YiT#Oa{^Zgpq5MfcPUQP058ZtwM6%k6%WtaC
+zd-Tzg!=c0z`vY&=s{<PNo5xP@%KJjii$(O~(ni2wug`~PyYB;Whd?pvRuz0tLe-n%
+zTp7I23PjxsQy`YKgQ|+JhJX(>GjZ11Nw7{jLjDqCF>n~r<BOa&$3@lX+ZQ#^IRGq$
+zLkXw1k^k-dQX22)aORbNZ%np}!nxz0+(!=;eFKSd@OIfO+|@n@aO2anblK%7{v~Q3
+zqxQd2@j@vUA&Ns<GZ!WcN5VCI!R6(_oA_$RW7QLbxv(HIJ6etPKEw<?OO4y|kpI7E
+z^uGcHQO5^l9R2mZSB9HQHZT3BkKX@c`u~OEYz99EFMGx}xWg-~vSnUiGPXx9Aw&yw
+zuP>iC{zV;#ZHg=8O{owCw_|@!d7r_HsARt%Vvxqq@TQqh>3RYiiyH$sHZnogkM`5R
+zAp^d~-a7U_*C5Kj^h{Q{MnXp8Gx^n`QDAOSlbOyg9Td&Ad8@t2g(qo#zUvuH1DfC6
+z9QiND!mFaDLB0>m;N*bI>;b=G)P9Z8t^1zI<E{6g0c@5;>1Kx#n@c8fLu2Wwo!kZD
+zU*FGuyQ9(Ii_>=Hf>#kR;>37<u3SEl=gj+}QvC!b`3fxI2TH&<&0Rlsj{8HqwBFN<
+zr|ZGKfk9?Ti4NdeAgVI+p{>E_vIg?Ux%48xs?bm5pY_{e#`{^A5YK+2(}Bqm%0}-S
+zc55ENAzw1`8%%Hc<5#x)R-J+sdmi5<p2xl={a~d)hV;W!BQ4SoudlX~elYiOne;>T
+z27l!55WR=|i<9>M^HW}kZ=F*ZD#$|PA2(!yt0xR+6`U%<>z@k=f324xv|NN<kbdv`
+zKhBZ<;JXdT-=m@XRi*j~=vfjY{qXZ~Gtv)^rMx8luw1c^^h4ioT-{@uSq*3RjHhd?
+z+Q5rnniyz2-9hV0ZUpa=GJGJX;w1h^4BshJe1Ye`bGYU2P=SjHX9?C5$6~6gvH-DD
+zc)5r@9)2|7JJj~r7u;2XrRH~a@HcOG@;pLN{8JPe?-8qg#n(>TnBe|bAjZ3-LdK&>
+zTA>Qw^Q2bFW4#>g=Mhk}=t%<^^JU+<{zjnjcYa8o2gWc=`3UkC3ESaa#*;gaPTAw^
+z4HHsNN^A+Wn`}m*ih0mtDT(9MdN|l?N2^|a${fv~IYxBO2kR3c%Tc)SLazod9sWdr
+z6fZ#Kx$y=OvWhJ74;lUCHZ|xhR)_RK>HzkoU-&jqmg;Kx=Vt&Q-TJul+yR1?NLDC3
+zcLXmnPu<v_xDTiNy(zJ$D+IJ=PMEOX2?D(I3?<3G3}E9VOVrMPym$knvU&Y=^1KU%
+zb=057<5eS6HsE=p{m;Q61qUsH3d7c<_@xMaj_u9m-jN_;M@jsZoOoFNf#+uU&LDLE
+z9t|@``G*t&QG2Hp@8T67M!4iW^$9vhX(pd4Gs5|PqODJ%Cmea@Sln^T59%1(CCeNR
+zCH)fL*wDFPti&r4$FQbyU7;$x$?3$7;`JO<o=>hnKAGqKZIyqafyv%B^ZSB2u<=j0
+zsMY)kltxLP$&xt={@iii&H5iL-fwlNxm{S87_Q|LzS$*4ynJ|>e(qc*c*XSW%cW5T
+z=v;85cF+FDaN>%M&weI(V*lrMw<8|cp&Q3PCzcn1u%+@Zv3<G_EOE&BY#e$B4yL4X
+z?TyTV(bjO#_hJDk$~oS$hv6~2W^`DrJ3b4I|3DD>-G*6-B%}7$a2gR3ypIid#dGm4
+zj$+NQ{bu-`)uIWfsT3$FEArwX_5e^1V4hJ|5`gCS(8HARLMXJZ>%o^^3jB}Uk8^M#
+zV0V=2^SAQ^m|@*Gtsqqo|9<F`oro@Mm_BTS{Cb^<$bXAk8Tn%l7HWR+mmuVgXC^5-
+z)$ya7x0e*P#fjDT>d0^08i)KE^SsFaa@167R$mj(!D!u&cw7g!HaAH>(C^zI{c!%8
+z66uGtK53*MeA%o*e%c{<<oC7U`#-;k5IX;crLAuD!`umFLV$Mn<;a3$qUgYdsrFrZ
+zMEtDR2hx8cX#Y#nUn5XQA^mY&6{H^=c&bPGVc(-r(hml@^+-SDIJQpufsfPo2=7O2
+za!{^bp{LvnGQJlKuiHj}owDP{?K1s<{L|``-%9HE(dd+mKOK(~@;lBeeU3YZf6Fq@
+zO@5XRSs4y2$ZLcHAt7DWb4pd<t*2eFhw(jpoloPi#=))gH+4+62$|WX!bVd=d@Xj3
+zFYwSz1BPMmnyIw#^4tUs=h*--F>6+~|8Ep5Z8O<d_p}Yo-}7Qy=VcWdt;u;nX=bs<
+z`SU(%jV*ZN??NPLqz>ETvYpJ`UQZlhfVZ}oe{wNo`fw>n%kVjxKauaz{t+f5N}dC2
+z(wh!%BZ~eka@pqlp?Srdmq+XyRbPTXCgp-9{!;&&bOc7T10^+e6nJg@X<5Xa9()=x
+zlX&TyB;lS(Qz5E_6OTo-)F1c)eEsgy4ZXZPsCc+m{&H&!xVc_by!}}`obmS^X{5hH
+z$hEnRJt#%(#vU#z5%r%Q4zphqz)xO0-tbNgosUdYu4f?puWiVTmDj-hs@VKW(FCY<
+zpC|mnoy*9tkVyU?1H<+!hoUr`MiN*5{^5pYmMuQiC6*#|_%;#Ke1GL>&oki6X4Xn;
+z>jHDjC-V3I|MTJA4O{zX%2DKV6eYm?Mk~R*Gx}m^`_{RLn&QXA#b~w53pDKwT@ksG
+zVI{htK}aER?vg4v^@E6({^$*N>e3I<<_qJ>;b(r{J9P%9XTD@SYbimj8bpVem)b*4
+zvFPnPzNbUo%T~S^OD;6rdqccN+l27BbT!0r&JP+d#LKYGM*!b^hFg!1r$A+uQ0u3Z
+zY^Zmt>k%_UE*#Lz1~$4GP+Bx@j|f%*G&bZ@D?Q54{O31C`&O9SVh-|SJTK%<oU-Yv
+zN^-&d()M`JGFTD69e*jjatj9$^priCbA@0hE64EM&j`@`&tzmZB?B;@T9g$JY6lnb
+zkH@Eu=fjs&-Q6<Q1kBsL*7`8Z513WZRsOS{Xo!f)L4GsFbI5P=yb<|bM%n{K?9LEr
+zecIW}O&5qe?v^R<2npORDF*q&Qn&mW&6ddDeY4Kyp|v{k+v7Cp2N`D*Nk2S&U@z$h
+zZ|)&KXpZkB{UCoT6Zv18BqG0QwZi}W6ob62b??82TlarI*&8_ZHX6E@kxvQA&u1^}
+z&f61}5)k=iUfo0fSgO?_($B6YLi*utg=NwY9V=M)r;g_XF5Xen50r0zB>fO>w<<5W
+z*W6HJNW-_H=M1lUc?_wqIRSRVAB!C?lwj$I=2!iy!}y?*`(0-rX`GGutbMVMAn{L!
+zqd1mG1KTWb4HI0cFtX8BRlFez1osNK&<WhY<(1vr#j??JE_U>*DgN9%I;8&QRpO>e
+zYHfun+W*RWqjQ6JET~1%+g1*O&v7)=x8?x);hEhj>(@~HtDf1q?_n43p!I)0u8(i>
+z+z!4y?n7ME%CztO<V1WZV)RW-&4mp=|9PLpBEed-SN>5W->v(HK^cmhf*KS*kM}mW
+z;8~B>M)KLK$ons*aMg#fRXBISSmJC$9<v!^t;DjNnB;%5FRqWtWyOB5G`cz?*U@ZD
+z$1~vynO2i&rCh^-oo96ZMJrp_W@n|6aN!{y948~E(xFK#)Bp6vDh!AdY5q+YGA#+e
+zXUsGw&pW|!tq!YyCbxn6eDR;0*D;_%m3wD)lPhf9IRWb>VqnQ~Wk7VPFD~<LU%OEE
+z9sC2`^q(GGPr}syo<!@*80cDfK4xgT4n!p$@MyRf3H!g!r;WX;!k;*^t}s~|<JiDB
+zdyWo4Y;IP_1oxBsjW6W|4&~!sOF^?QDOqq=+z<Xw%}v1j@mz_nZw>s<R=UZ5sRl^d
+zw9D@MT?~KxwA2Xg*_1yb;ofU<Tn!H2$u4W~Is}Y2>V;`mRKf5MW_9maV-T?xbc5%G
+zJyfezw@*5&12Vna`B{%ppc2pI*y|V#aG+RiXl)|{PO4qD|M@5qSSbCK@$R+()(m&t
+zS`Scw!d+=Yr*AxP!_vn0==B)*?#JAR*Hbo7^H-(Z1KlE+7=4?azwr_NLsq|_%Bc)W
+zF_tyv2e^Xg&+8@qf2YCXW~lRC)(NaW7cu3pDudRnK*)m2j~LN9bv}Nu4N&LZ4LUE|
+z2qfG4s!v>R2iVQ3SSF_|7`B;m=8sP`SR8oQ9AI4l<xXdXrhLhUPHVf(PZw2zq`*7K
+zZ!7Lf`T?KZ6Vea6Lu*JsRNZ|T`PY`bkzct<1^HjyC?Wme!QLg(4^6#PNI&Rc+wyPj
+z-9-Lq8zbcB$xJXH{k}JBk$;6|9Qo4|a!5b$@M*U-y<kFAbQzL<Fhu_a`QKi9hWyg~
+zIyXrF$<Lg~e{xOXRy(Z@J``|-^uwDQdZZuTT<swJFsQE``K1bzkUs=wBLAsZeaL_N
+zmLT#sgp4|jF|9P>glh2_zQ1zXUEXc%HwWcTC!I~m{=E~Y+{$9!_rnB!=1{N0oF0PM
+zlX77)F;T!|ZsAlhmjOOM{PN0w!jeSup82lWoU3@}!(Ey@TK>@6Wmre`gcUgXb@S}l
+zGc%aBE%4;Nz2N|FmD4Es=?6ba%bv`}qQJE1dYt_ZE#j&g(2AdN!F6;S5<ktKC)#U|
+zEq#f34sFJyp577EhIUNbf{r*=fftW%b(h`D0VBu7y=7G%;hPhs+uAO<6Pr*_Z0fcX
+zfhn+9EQ?a`ZTqe@5C^ki<k#T(t1k+m8^hh73a2ySf*NO6@<ugyHz?Wo!?p>`CvfOd
+z<n0>t)j2&1KW!)ama0N8WH1xiX|jU{X%`wyXUB)Xe>4MpI|nLNtlZ%?|C)w34~+no
+zYTW0(78e}n`s?NJ;yA9Xd_#+k(~7`{bJwlYY;k9OD{dLqG~n{#XM)K2yAVFJDvR+A
+z1N6b!Ld@?2z*FVh`c75>uuxvD%v~n{&pezw9<N|Q{2G`ZY2D$43mg=@!td-2+U6V-
+zJgM^F$a9yz_WKmTQTR_7KlhA?@(Vqudnpjd+NSgWDiso#!s5Zv9bP!5Fv6j{D;pQ-
+zXvox>>W0+$?R`J4l))c2Waka?E1-k^#yag@V;J7izAJ#5fMer}5s60M8a034rsa2H
+zg^s)ZrA%$E!dE3`%6qc+0}~M<Nv+Zj99dxh^Wm~TBv?<ajxbn&!!O<9ufNFvN`@Jg
+z7xe9*j^C$0JC!L=vRv!h!ea__ahvdF<qL;T{GXf9&|QUpjh1V@>3u=&Yt5h)iSuB8
+zRgvpuZ!fqy;eg`Z=_l{$*eINc7LG#eK@cXgnm!r|+*TiNzf4^Lqt3)Po6-h>*3Bm9
+zmy!zPKjqvkO^(91Iq&&2SJDj?KYl0prwf4eJ$!>fy$u98xd?V@6oQ9m4{|FNl!K0<
+z+TU`E(eR<nu2-xTRY2#hK0eQt3teL0BL9mF8`2Mkef>y3c<5nH`k_?gH{?G|a3a4}
+z?KR}reB(~~VPtwT=?6H|chV2mC|8lcZfP9(H-$%#zkK_D$WP7s8~MdG3Xvb|wnyt-
+zz3lq$1>6r0kqANSfmrNI<bR&xjr>JY+AXBNV>t@>SIhn!>F-U!-DcM&=SsQ(ZSpGV
+zhclXINIy*aT8sS3{0hiF;ShlQC+|rhf4fXL^7mHv{T+U^1KL|$F#P$LAAgv|5cBCJ
+z15x+NYxcUtf?PzkoS|`OByi*7s$<$m0W$^LW^AzY;FkaOxQe{{cw-pbf%kr1gmkMh
+zdy?T}e3N_c?x%+nptwA}+=*W<;B<C`>|B{UkQZjidoJJ$#f67Ty$yVz1H-J5I-4h~
+z3KVrInS6>%Ot9Yx%F4tS&2;Y6$R*+?EU{c4aw|a(XI4a@Oezqb9^I$$s{;JCPI5j+
+zUkm6%KYpSA=Za$j3B7^mGw{t=kNEAKrTAvp`loGDDTF!aXolnUM93vwc44BX6hxkW
+zHGECs37nat$RwxK!tWDDm8dtOz~8HR^uLqo;I>@Pw&pi<c;$sZw_3)TiF*h8^g70N
+z5WD`h!FSDJ@U!&EnkhLiI9G4|{<V}RZ1T_JE%Nul)yBLzqTk#kqG%5|o*c2p&1x2>
+z%Ttn|h-Bq=Ia_y-1X6SXt0VXo%2(*PWCl~?#A%IIp1_R=<CI+jdmyz?+lR1FM?CS(
+zp~Z@4F2n`))>dhbaNIYh-Sbg<4%}tAF>L)i5!Og=D?E0)9tN7`N`Adx58_zs!E9SB
+zjt$tCOpRvYn8Fwj<CzE?!-7Mz=Wh{@L}hmivS!0my)EzKlQY4<$rnEy*pp!Hi3_J>
+z<qDx)n!=s<wK9-*O*)e;bh_bo-Ng-7)(f!UNT14!Pp621;iVp@OKPyZWY|^am>U3!
+zK8ZKk6<|w3rc~#202~OsqFmf(2beo~qDqxA!H#<#!q*;a<CR5WuX3vH5*4^pNOr3X
+zu-G|RIPPZyoioauq~8SrW@iUjH2)BaNl0{@bqWC?3W-|u_VGk-hvbv~$5k+XmxzXT
+zst55{@UTcwKm|}xic}we?hSSizMr<Cq(k2i+SGCRK13Ux{DTUL6CToNdABVz6AbO%
+znLD?u9|l-Q(!ETCpu%?L?b_`qD90<&{CKGVJ}9Xmc1=dZ6Gy63M<=R4{2*<aV}Avx
+z(l$SSxO<`@D_)KCgKgqENjW!<<0lsWBmH1a<RkKz|I|Z%_b>U#-$H+x^g|2R!=xXk
+z7k<-BIB=QZ06ia%_?i$-lMj%8!Ds;a^|`kEYUW%1fGZ-%uW0y3)vrGl_q%w8^aHi7
+zk0aulf%vn{Eq|KJB=U29|A_p%{$Edb9!}NsKLGsNw}hxZ5m`&6MM~S9JGQK)>_XP;
+z`<mTFcF9gec2TmFO70jEsVqsNv}mJ<2rZWUo^yJ>zrXI|K976OYi7>OIWzBhAI+Jc
+zhHZ^#ql(+YrXd?-Xp}|xan(C^!Vh0Dr4W7`&i9-2x4zs(`t`GGNWXi<BhtT}m521}
+zvdD8yetOSnto3Lg$(dwKOsa2q;C7!{uz9LL=;#bpSX+COF|-GUnawV98;^q5_P)G*
+z+~#O{;#1CKtP=9PetYQZ&<T_qzhbw6s*PSt%O9UIbwQmq-5(>$t?|PfN){4QrEu!j
+zZ>fl)P`D%2F~8(dJhblhyfi34hnF0B$Be}T5dT^$0p4<V(8XK{9OnPc8y-9zK;HL{
+z*6I_V*6zAKV7gk+&(Comy3iqe_e+;AV9NKinB}YiOr{@(J+Gwz%2g=c8l45q{*KLM
+zZ)(A7Pxw>Q#TsE!MdCdb(<iXb<&RHb$_-eoHP^6adkVa#$x%q#S3_-83~t!|NEFu!
+zycW9rMFJ)Z{1x6~B?3D)KQeV|*GCSr<6|1v_0a0Qfz9?0kD^0QCWcqLF5=^r+tZ_r
+ztf6A|pQmoyF5s~yu-W~v0}|?5a!pJ8x1Txd-X64BM%OKxVFJ2;z7*XqPCVDQvUATG
+zp(8&1pWZfH$2e21M>8=Mtf{ARh4@`0o?qyf?SshYm#ndWaSS?A$I#f0*qut&XTfOw
+z!bZKODr{`5^~?Cq4Jd4V&-uMXDm-*ArL<flhJ1cnI2BKp--A*jF9M~qDcc^oaQvS7
+zHW)zs{o2j23VmDTFwEv3X8dsEeb~Q83~Ni+nOS~e$F23J#NTb)h__g^J>2sy65fAl
+z>n<APi0_IgN2gwnzz=^hd7LN?gtijyk*YPx@G_TZ&_yO^92_Fen}_^RLcG$|w@u{!
+z<2`S7*@AaJH`IThk3i#2W40P+{fOh6OTF5M#^zqU?KTO9kK&4or3%XM$BoR`^iKkA
+zmvm6H=W2rODvlaDQfauSS#P;<_eH!sv8DWaR5A*=n;7@vVHoy35uZ2Du8dn-c(fTI
+zMfju^vp~+TBGONpC-zHG=-g5@fI_j}qqU<3Sr<5RB>3bK-&3UfQ;-dhva6^?7ge-=
+zv6JwB-6c=@&(x`te&sbSgdbOjYZHDr@F1S>Lx+m5?u7q(iyi3~+QLKnL!SRh5f=6X
+z;ht5KZrlFt&sbcq3J&eO?~v1Q4y`;~j;Ea@=YQmG-*o|YZnmVKQ@M=v%O85*LinFY
+z*b{!-WuQa&;j2+=!Vh(B`>WS-l>mR$eA3?@xG#(FI{^vO|BCUE|Ns557NoQK0Wpt4
+z7r125fR3GA$b42n#Dh^NKkRc*=&(ageyu;_+>fuPx|Id7;wRUEmTSx~qv-aH7jMUD
+zXa5ehrENM5<Y@upU)xl{)aCPA58OKix-T;x%$IxM*%a@}*$`iNMN#-wkYXV2_#S7S
+zKI4LDx(f3h1;n~LrL~{k7`**uB<0(piweCJ7JuC&+CM$Nv%(nMV>Q+5K9i20?XHYA
+ze-npa@j1ZkqA0Tcf6Vz8_w(EJH1Rvuj~8OWeOj=g+WK@5Sl=wsvojsO8}+><o0J7P
+zmS%X<u?LQ=Ua6~=O(N^x^w~M0{kKlPBicWG)=#tyH5|xx7BwW-A1J@G-I2FCC3yB@
+zC1bkk!Qx#DW|*qb<TN0^1}A>{z|r=Of-h{oo(ewd0o};vgEngafm0(Qn}rXl14(Hg
+zvmy6DsBdL=_kxHP-l1i@X~5eXS_}CLVTse=iRb8ho(MAjjV>y17zAv8z1``}F;G)8
+zK3+LaLrj!Z>B?F|6xHr2G!m5wDc`2<h83Md%oV|29c!E*F+Z_`g`6j$sL#6+^A)2l
+zLe}6v^Q?S*BYklAkN5=LBn?VA#yGpoXJK25(eso_Z~Wzjf0lue5mA2PBlnWYdY%~}
+z*8gT^TxT-C)suZ@C)l%y-`l%>I30NOUTCr0$6(xTda<SQ??Ow&LZ)g~f;iSae5Xlh
+z?*_O*WI402+5{Ro`6*w?iouzimmbvI34kYeJ>|c3Bn}F&`@NO1491QkiK}+JQMk}$
+z$;+?X3;k!H=C@@$n(TiL*Pce~w=O00eDDSuUxb}4<j8%{MFGz?qjkqW$NRHp!1U7(
+zoAx|Of>94oM;&V|!NLsJdV!tExar-0Jo{GeVlCMa<$lKuC}_OY@g^Y(X^Zc*Tk-dT
+zoc*jfmou}mL)*QdIei7NgLh(i_GbZ6|MV1*fAeNJKID2w;`aTQkZq;K>I4WT&r3}(
+z5d?R)rLEa`m0D%~hxC7xOCbI2>NiOLUml*U!fF$|<CZt!hxBU;gdg(-_K<!zO*hhi
+zI3||#|N8vSN88mF$cS)su<Im}$6-!10dHj*&wsvV4?KGIyw70rBFg`VthOWCDLPI1
+z`9y|E|HFoVe#;Tk4?n%!MEKzkNjl-jOqVA;w3Pxu+qe|zmv8#nK=`je!=yjPXX^j`
+zWgb=J@yArib<`G>U4^K%>DJMVLSJ(J%PTt^RO7bx6I(7(jed6p*4v3;)~gbqw=M|7
+zHmhf2(HxR+z@wtGcEkc`Jx_VHq<Ij;AKj#>cW9L%+J0p3;&cLLFWEjcEUk${I@N|B
+z2B+cwC|^}ZuAW5)ZO=@9vGyU4|I~aPIMC()gQZv*RgH;je$OHD)U|r7bG1g7#1Bm6
+zpRdMA3jU#OHo-8fP(O(Ka~?T=N8y$t_rIUIuT1{V9R(va-`DH=r#AzMG?ehTQLEu3
+z2P^B2k!w(i9Za31=R?6KLD^CV(#h*zhV|dNaS8_!M^xk(S6>XOd{`WY)X9E<p0_mz
+zRix|O3OnCH%~MPkTz`BsEb_mk38iG9ob>F}GDR3C77UNd4oU)=?iCOAITQ56M(S+v
+z%4-Ij#7<(J4VPWZ%%}ghgv-erM?0m{U`ly}lEfY@bo)fZ4(%l$^7^~H9wMrMbWZjf
+z8$c6sbu|vOB);#=IA)5jT+j1ox^@wtIJ{r1;(8#^+cQ!>>3f4bfAI=({Gw3Slk4|N
+zdtL?tE_^(8u`mi%rl$-&u8V`6L1ShnE2;3I<%8`Z+6A~%#dS@5;=lEC*@Ou4_>>G6
+z;xk3rrvwOZt~?+v_%EJFNH`2FN$Lq$mPS(3HTH8W3NFwTGlfHk6b4&jO6U<!eU@l$
+zo#sLcm*~*n`0ekThJNt5!@<WNmcyXnUzO9>1i0a027844q$}<=otWg2If(rR9z<_l
+zIs-y|ORbxJlkrb<I=eO)*_Yyxxala^Y5d~nu|8{}KIPBETB8LQ_ToMpO}J)7!JTzE
+z3O>=l<Y32bif^ZK&P3R!!|HO7Cftz<BcyoZUQgeJk*4ygfsv7jZTt>RWp^ny9zW01
+zcEJ|&p3Warl#hmaqL<Qoe!GzE=bqNTagGvA<cVvId#Y3ne3V%tG+6${6)o#ngOFjF
+z%jVAAjB94jq@Tm}P$1!tNIgUPgYOs-emwqVobcm@MADDBTA%0<{=%(mNdI1_Li)#5
+z1urP6+9G|kms?7f|Mh>q=hRTc7saiCyl%kP_cQB6D>*M7SYIWI;7wde`1vh=x)J`3
+zrRDa7KQnd>;m60{84!NFiI0o$<8!7bkJ}WagERM=NPnedFgM}Xvp-4t)1|A@|K~5_
+z4<y`<*ItwB=nC4=USQ)RoK$T{-v3edmxrQut@yi=`Og^Jbj!~yr%U1JdIk4+jeeR`
+zpm4IogcRN#*nUBjVF+S>Q7*k)Zw^GGqQC!1F#%&*IiEMR*+N_E!5`05vf*K;3}qo_
+zbzHmfd;WO8Gm?8GcIwMw718cmPicCA(KS`ie~l!gUwtZ0jef+s9$n(<32$(?J4v%|
+z)f$&CM`~1~8#p-cdUz4gBkNDv<2>1Z`6vFxK`OW;ftxHr@&nqLAnp5>=kfj4@F?dd
+z-(xKC@aR~fl3nn1y!qD44Yu3=-T#fYc$59c$vH9)#P-m=%}B0qUN=toU;jT^>4Sn2
+zoSWa}+@qHFdFHCb_S5w8yzPFJf1+K<-6wxt_-V^`tLahY#1rUKuK1s$f2=^sslPly
+zovLVy>{nGGjbyx~y)Idn{|r2yki+(~|2+K6w^2a0T>(ApJZd<;^e-Rh(?NMq*_6x2
+zd<-ICi5Pn(#goK&IoTcF4sxZ(!u<I&@fe<;?urWskE2c{o$vaWzasFe3F)u%`qvNK
+ziZcQ!?-s?`GKJ9lT?6s8`5EAtvt3)(L_TzQiB*=Sv+<TRr2EpYiY!0Vo`3ls%I*@^
+zLF*%DmpWk0Wl&XJ;6NOozMUxpNVr~!jkX(T>6!T`phX{~*<?-MIr02y%deLAH2M1j
+zE!sO`>b$sY(Cm(A|7IsQkmX~=ylU?N!g|+FEAJ13ksm*_e`C?bEzA3~-pQVa&BNNK
+zfAGd*{TsYGvYlj{H@#S08u2$%y4|ge0B6U$`6yxHzSNqfM8zDL7<|w;xtI^_3xy?{
+z=}};$<MhKd*2(1fEiOmalhShyB7T9Q`SyD<5Xk%Tt>8!<+_&zR>yT#{;Eo%a6Y(s?
+za>Fmr>B?Qe`EIz#{^A9~Uxa=(5YE<%s>FRjE8hdFizq^#iS{V#UtH$4htc3=b`0UC
+z^*)qYNBB=1jk`<uZ8Q!*!mruucYQOf6Zn$DEOcGY7csnM51(XpM!h@vNWXN+0_mSA
+z-b4Ch9gGP-q<@?U>A!ZCIB$MFs1CrF%X)(9TFAQmRMhwf7b4%~Yh||6;GWfc(m$3T
+z9?v%70rpF5{GXpP?W9bO(<y~y9KGAXWHRDCHct4lPqXD7>s#?Cq;-z;vl|SOeziMR
+z|L=ci{xAN8Po3!RiiQ&C=|INehfbUqIsS>CiOmCcCt3T2XS%6Z3i{9v@ljgJ+82Y9
+z<G-jEeM<I#<oC3|wwoWqzHUSP;k6eIS#1Lv>mxmVlAJ*GUFI9!e{Jv??K-Zx$TYmW
+z?2X@pkT76stot)a#SlgFw?2xzSWaGlq7*yyu&G8-_emn)2=*T;X!9e!U$itZK?=Th
+zvYB7Y!RLFcYeIHcK<`cb>w9@i$##EUK9c-@>z!WYXRdJsYP#bx{%9x_O$Bl$8<eIa
+zor3+mjYp$!&6aI^E`ryflkRcZ=jRH@_Ah>c?C0o<k>q(;v{yF(AD6?)pvZ|VSEUQC
+zU~DGwfSO7e_4<b)ci&Gl3@wi9(&70{)D)gL9yg1-RAsq8+VlQCaQ@oO>3xGSxaxp~
+zUX7y@Wct#X?^U1#M9?C9{}BKck!>TCYkG*j?^lVi?E=Hs#;0SbOrAVW!Yn{*EGEZ`
+z!#ASFb!LfqHU`9fjiy`sA#h?v_4ii!!)U*pTF18U)~I7&*7ulZC$#w5W&AauL+ee^
+zwl(Z!cuBKLmB%>*-pJINP?b+b-7?n4GwsX)6J@u^P1+g2M3GA$;xYmh`uBn^x(|8Z
+zG<GP7_-xhq?MsxWE?ciZ@T>W4;K;U<I4?TSU=RQwb~0Qgi>bGU!!r+D8>EVEjB#Xl
+zpQ2{evFiWT8Kzneof+A@BLr%^EEzCS@PslhuLWBC+~Kah{o3`+hG-^S{b_NMAaWSt
+zt(Cd3z{pX!(Zb#=2D-fd2CY?~k>?>n{|`aM2OTe1^ihV{x`(^u_7LAMX?G~00RFhQ
+zmoK=WoZ&BQ*^<6suGcV5f8GTcUE<yL{&Nh>-XD3TWh@x-?0Pn<YLo}vrGJNSj6I8<
+zEmO)@_NQUWQ|r|zix9v>nQNQhXa$&x=C`HIhY>z;mPQ-W>FPrEBmBPiwjs^Hsap1<
+zWL))C|1bxX@lh#S;${)mX2C9LLGmS4AxwGo+nVRpE8wJgM(QwCkk5wnmxWf5{xvc0
+zNWXVhZ2QxFGgPfw4(k_h_96E5G^>(Sc{J;GWnEIBJTgveTf8YQMIPVgjv{!x$LJ5Y
+zraaoYU$JnQ%1OjySZ+Nck6!+L`d>w-50G8oap9DPFVL0qtb57ijm!qulYWW80@APb
+z`vvJgBk*L!tH%#j3$PJ>$dnooeej7ZqL_aDA*K=uD0J#BioZWu?wSAc4N>qbvb}HK
+zmvjagUC%N#b0qg)(R<FF1NW4^NEE%jLtUPrL^Ak$81>z+A1GwMr8-#IXK(PCr)qmP
+z?_Dbth<}~PWUWX%3T<3;Vx)CqpqHe%yoD(ZIi53o_5JxN)a5)pMlDcBPPGpMojX-g
+z%sz@hWDh@i-ChmagOp4rO5fxv0d1pQ{|Q(K676yS>#wRHY~ay*l{22m>Xfr{<QFyY
+zCFVZ$l!_A)y79@4(N%(}ijyZS=6vvuFS{hOpQpm|O+no~<+0$kz^FX>qXsDS-f^et
+z5I~_k^_8tU3YaMSWwf<)$m4S6k>gKma4>nlW$kf673}0)4R7Tot``dBuaF0N`*@`;
+zvM`e-THw8YD(@%t%dIr;iv~ZbKXrI&0zx+-x5FkXZ^mq(cJDab(~|+1HE}Yw;iU<z
+z8{9VVv(OIN@F+$Fce#Qg*1=cGv~ytJ$h)C$RB^1gHFs-<k_O&mz9Lezbw9LX*vE6V
+zx<Hm3UWU`u2`n+Z!As?_GY)ir_~(61Hn{HV)6*0hi#$EN0y0A~!PB;<JPmXHcz~i2
+zWOD2>-1=<5kaedwF0wQ}wiX}5L9(ApL%E^=)BI(gQMcQONnAB*(!K^UQIdpfPy3)x
+z^3I3ro$_!dW9^Gp!v+{T5dZi9_jO!^b_k}(U5C@NygEM)mEcgpgUpn{G1{xgHZD{S
+zX1x1>&$U(bg!a3m(Pl)B2|g>&Ya2D!#2)JWPNlY%u+HGyCMj=Kd}dExPp-E<e($cE
+zP@u6&8&zzXQOyp*TSs|su37TNz2OXx3TI_#$^XJaP{#oFH&;^*educ8<d~hkZRCs(
+zbo)Pz_^gicw$L)l+fsZ}nVoCLCw*8YuFsx!v>Lw;5D#q(ISr{hEzej4M`NLeD>i-#
+zXW$)fPTF~)TrAdesq4pzKj5+6)X3gd3wadGsuiuO;FHJo!G$*UFa+~>@2Jhfek;0*
+zk~-I5ALo$CP<sJh))Y%}YRSPV19jFsNmt=q>0#1eAiCmA<zR+enYsvnOH}bC!jJ#z
+z)sz0-KoQd4F+M^1YtNPuet7?&r(c1_YKshiDdC69Y}}+@H(8wYU)?!R`aO1?w?F)$
+ztEJkqiu7y4x<0}`AreCPVL0z0?j4`>aj}vn;fJAZKf?(B;J6Iwcb~1ZBm8kTETn($
+zT7~2XA#vb+@84VOU9~viw*}$HM`d#eKMtk7^&<RHu8{QG_U<M9Pm3>+ewJ;uq@QjZ
+z3^e`UwfuUkur<kD0!Ws8=d9@40CKw%*SoE9ppT}-Cc}-#;K$bHiS{F>v1F+2Ucs7R
+zJbjo&>coN<G8nOJ{z3CX9Y@%{Y`YZ!WLo17iFP`{9^Jg06jl}35P$3X#(pI%w9#ou
+z{*o<R^9#h*A`9G+yXf;q)&ZJosiN7*{Xj3zu5q-c0F-gxY|~RH0{yj;sXsPmVaj|z
+zb8yc(Tp4Ps>64ZV)1Mm;wq>Wn13}$0AJ4=AifQ#HrJ@2vx$AWNM)eiM#K{vb$JT)E
+z?S6MEbvhfr<hke~lv{usKaTW*xg7kwagFB7%qn=cUDI>@xdu36?bfWnFxwKg!&%dl
+ziy2)i>^HHVeMe1nVR@y#nHz*pJr*+Q^oKKCtJmv=oS<ad$)UX!j_?Z)YnOhr0pb&?
+zsr<13(aeLF+U3j6=r-5Q7Ymx9aO}?R=1mEDFo`Le`$e2Kw7E#_j;%b5X}=8hqn}t~
+zmB)OY$Nvam_t|G_#SUelOpzPgZ>~Cla~c`fRG!*{uKl~!3eU#l1DtEj1P4NJ)zhsa
+zUAqhLh0AdbB{L;3zH*=Nn$w<uQtfczfM^Y%c;)YwzgPe$;^Knl{_()(OPFfDQ7#Ue
+zd986*AqUz#FfCero{GJe|NI@L7vK+IIR6Ht6!tBB*B-hTPm{@53hg+^grnO!*F7+@
+zZ-HhNzT4I@V*yuZ)Oo@V_omNZd1bH@rifoGX#ea5t)tB>_>XDB%Uwz`{*Qv7_3X*a
+zvK3MM^r6y~t3iTz^2Xck650GPUHxS@8=orfQJgOL&SwpW*{=B=*{6YX<2?PP0&U<m
+zjYIIAt}5<#?F{AjtHWYJwaG)ar*PscGdZ`OOsLdd!43}D!4Z>h0u`}Q*l$cDY(nS=
+z&W|ef_GkLcICZ;cUsPc#^m+H}tU2=?d|hQIDQKk%Dk*R!ah{3A`=*axu-H<7&A6XH
+zIeI+q>izolen1rz78SVnC#M27>Wb(Peyzq$VI2pV;9Owo$NNV1w4b$2gdZL$btnA?
+zneUK(vuFSOZyj39`HyL1XBk7nkN3|>XO*pp!mZ`E3km-r$2+G8|CIF@>3{XBh4ilq
+z=#c)kJ1a=PX+o6pJ6%=i8~&K^L$QLRgdfH~rjq{0;ftg{Pi&g>@3t+8BmD2*-eGmo
+z_D0LWvI<d!so3ktFyV(MSe_DoEJO(-{hSS^q+j~&5hcRkbbE#Lmv~E&{#!Qt=zlC@
+zTeb}_rmc?-P$!rV4Kv$qMr)Q1@fx=AprOSub#sgQmbQ(5CtjXr!nCU&_L!82VT&J1
+zyB)oKz{EwPkAmxr!StOTx&Crvuwzn2Ubs*II+yR^Ru@sgwiV&@uz>(r$YOu0;+7ti
+z-{-(!aGimIPfFriXAEFL702W=_e4;+w5xyNM*vc6eav_&?1j>;LW`T$9KhDwb91iQ
+z&CqNT(q)^cY4C<1;^WRe2qQ=JeiuB~0~E%3i5y!;L>ax2xShujQ7#?5A3(nhvRfDy
+zY`^PpS2yKdqDLhx%o6csifMr!92QMqqKcucRKXe9%xK6k+np)2+pcBc`MfpjXFf2g
+zYjeK8>pnyAmR9VqS#hA4HkzMjqYodh6+f>UWRL&jjgst9)`Uzguh}k-YlD3{Cp%Q~
+z!_h?2>Vn>~4f1_@zcls0G%b7QGsX3~zL?*4c-waB5oi|l-v;4X8!XhdX<<a$60<GW
+zIw$y;!>U24xtkruNSdjRE8%k<Fv?Ui9Cl4bIhT13Uh#6kn<LTRP`e~}HNCcRmy#Wp
+z4twDnc0>sJ$}8~A4Cf-sBe5uRs}evtX`f6<tp}94<hlW$Xw=5_rSeq=1HN|mlaZ<_
+zgA&aLC%D#?!-<nCuFO16u(l;X@ZLf#eE#6m-goc?ZT?$PIrm6AE#-&uS(`CVDAA;4
+zb;G*7<?;TlZ#<37VDZgs-$H;VE?5_H*C$U8mObYkl(P=PZu=jzWS`fD&n+xxo|@@H
+z|HNHQ`7t*5n5|`wr-vPUTROR4IC=-v4?DJX3;$`{V|J?Of$&bO*rtE(=YSEczWKZC
+z8MPYU9CmqdIb8yO)Y`F>^0pLS-auQ>oc6?WZ?;V&k7q#EYacHwpLNC7`fI|e=i=}?
+zYF<HZTQ<5o<zXlw+6enCY;8k?GI3o%*QPBRwb+-gpT}-_1*fduYqaJr!`3HdB_*6<
+zpaDIH&*niDj@Q=QwElWN3}b#v`n3X&mvE1?w-oh?6Mnoa#ozLVbvteU`7Na1o?cJ-
+ztJK0t|Hcqb!Vk}HI>MTLUK=03z)$#bg_i>9Z{_47{bkdy<q5yR{U8~_uaaq4LHL&@
+zIs*v5Am<$6ht`g*?U&Of;F}EsgdfjGt^6YVyElIRO89rs`U(jDY}tGm;h##{5LEQ8
+z5b>0n5`H{2mrnSh)S*hk4?m2ZCjCsWFzL6NvzH+Jb1oN1|8v6#(tq{OY;B>;3@uxG
+zecCohQS@PEj*s)sCNvpnd)kX_9Z=XT%iy#Mf>s7+^4f#!;l3>%W5>8Z)52f975Mb<
+z95`#^w&Cd)O(Y`P8vFEZ2%6Jz6us;bgtx~&FwyeT#Vk5$7koSQ@JPOWTy2gSWG<7R
+z<MJ_qUB+%dtrv`-rtZ18jPeVhulLGM=d)Sp#?1SkUb|A{E&s~w0LsDA<Mnle`E(pI
+zYb15uF%y4vI~JP7QH<9DHM+{jLPXhYQkH0thA1-~ulEsoeL1sUSkdc2OLl{IR&z4E
+zr?FxEe{!X`tKhzWQfVmMC=fQRQ&0o-D;h^<&PL*m{$__<_Kq?ft~q{Puvh~H{DgK@
+zTa2|ZXMf6+zP=s<J;Po0H9;V0Vaczr$QNV`R=&8+YXi~}fDFqGL-^BGe>px)A3o5e
+zIlDXfLCZEyy;u1zfJxXMZYd$>KXX~w{lMp>l5?G(5>Ukp|Nf@XP_()VPpbGugO&ne
+z5siQZ*uKN4m?7(jJ+{;t9($ic?B9=I|MqX5YW_Hxuldx;=ydeZf*Iqzx!^=2n?ZV9
+zG}4Qb*iiB_509-68pL6RcwH+v^3)@T$bT6TBQZce2iZ+rMXRfQDY={OqWN~5)_#@D
+z1MW4eS`S=|k5hi;Jz_M!h~V>;;Kb{+9hbaL2}7P&6>%$??6~CP`pEMS%)kZ(Q(sem
+zbC4mv(4^R6h58R~4rG4qi|0Sp&F|dr1s#`f%Rd-UfX|wux3aFB1D+#CZr)d<!`3-R
+z4F=5^pRckSX_GOBPP@5h6Oy#B!5g)#G;dF+=%ka~%bAW(7@hw<HJyOHE=Oxbu*MMn
+zEv+ZWJe{jszFj8v|3+{<vO}}#D2HvX9vwE2&!~P7fVQ41OpHBO0X;s<=j%SYg10>S
+zLzU}|#$yeS+Dn?RW6eR!*N6P8apU2k-ZSemamz22ENQ_Qe86JQ0jhmIbZvcE82A1G
+z<G)Yoq~Cbjne?;bVAAis`{4b7rTwUdAsvvk%@pyTiB0Fn3dod8g!DJ1=8^s}ekIah
+z9op;@F=`G3`j#8+E7EZZ=2B<SjG@;7&sS|S=2&*8`p<+UE%+zxP-dF9Cr+$lCjCir
+z0;GTO&s)+@tk3T~c9PupJaq9QQIDxREz*&*Uz=`>LNRg-o1LVkha>fHC(>V@-A(%S
+zXoZ0A$9p>we)!d=cjS<NH3T=J2|x5$ypSy|7z2CNMF>Ae{=@RG-V9Pd$&V@@RDa!K
+z&iUW!$-Oc#rl@|b^X^)BWLC@NXn{RYV-lB+XPg6>R;vblukC=&(HBm4jiPW>*kVFu
+z&k4+2%UqmkX@aMAU7?@0G6UJ_`W>OC$^7HvaeGQo!<~qF%kJ~Q$@TuX57l{Kb#+U`
+zk-l)WHqNn?ExQPp=*;Rwu+!mIO3T@A`^or~R9NwE{qk%JIe)d+Aff^s%*mr~-0T4^
+zmMKr0G7cayiHlX=m>S?it?dW@3M9k3+sf|7#}yOve{}Vjc4GhkP)*Jqw7UBJYUtH_
+zNbG@s|E9`5;`=Mc*V_=IfpL9)-8RPfk4s<VjQO#p6-8+>U?Y6)zpN9mbrTk=$QQ6r
+z(m=8NYJOu?MgV9l1V%f^0Fy#HySN>m*eLJm{^{yq=)Z_;8ahp3P^?bVmnk0bczH77
+z?Lix2o}*RX$_!n7XVKa#eHNsN$lORRCigWd$d?+TVJ~PP-IIuI*uyxL+;i~Zi@(}G
+z|41b3|CF*OIS<+uL&Wt_=!Wn8(Kb~*rseG}pwVm{hla>Tz<6-ss{h{-xJ;vc*${Uf
+z@43-zHPqrk&VN1-Nh9YulqAXZhCm%Hd(_8HE3C*S^QqFs7CeB*sSTG)e;88-=<8w=
+z<b?2vmtTuvG!rzJVBa%Tx(SAN9eu7geH>62PIAXGozeT&sXLm}$HCW{-|)VWJ=UH4
+zvv%EDO<azpe>B_*!p0GC=Q9p_qg=Hn)3uXouw{y6%5z*5ORgELtr2j>^DVuNtAFX(
+zI;BsiklzZAJx{u4dOrhmo}Okso8|?TM3>pzQ`5-(TiWse)_<gqk^6w?Rb4*l$p=o6
+zT*(Tw>v?wB&?Rs5oo)Ei#l&(b9JN=BHK_;+#h27dCFDcHhI__!mT}N@^1v}>juN;M
+z7}kGqTLot7VF_?ks=x(|KawU|6)->SgTI8{0K+#(nDj?=d?Wn}ulPv6=HsYsK^L?@
+zbN_3T!nJ!5@5AAUth>S>#^f96=l(6pNBD*DQPRIoe5cl8L<neBtv<bWQVlC|KK$l6
+zt_q8VKM;Oc&ln>7@Z<V?!Vh=eGa~(#H@Vpef2G4wcEV3=PtkJtm#1C)?@pq<ZaH2V
+zj1pItx1a8ILe6ak;Q?h{$SbFW^jonUA^lE`J*58wlRx3dyXVyiKmIQ{knqDV@mmN#
+z9LwR9GSRBQQJbH)X7oLy3L7qt6*~yP_#v}oZ7)H*QBbVUmuW3b2~K@2!~;R&f#>`S
+z%`)KK&~M(YRYqXfw~4KVR<3Y{?XAw-V?SK$?{L%MfGFIW_vu>fEoET)Fl5_tK`Wx&
+zrW&pF1>Ey?J+r$0NJ`^=*el5sh>1d1(>mpYPTJ%vEo?}JTD`|}*9fIUtI(i<q@rNb
+zzfJlIF@H+=?<AQoxzz)up}D}XalyyS(5un=N!Eu<QT8n{<Hcts`0|9F!mMX09F)wo
+zH}~))+Yi0qC^`O7Q;GK8dca|@1Z;T3zUa78K>V&OTSzeK^&0!=vA&Ga_;Oci(`G67
+zi^Zf^n3o49*6C$#iuu&CUO%@<c-jlt*y*e96%YoV8hq~&P)Geg_xaiBIKZ`Bu@VdJ
+z{<utOd}+k;9Q;ut_Uc=LAmGlu+ZOknoPR&1I_Ci@LM#&a%Ds{5n}VtX2Z{asd)FCV
+zb^u*dv9E$AvY?ma+A;aR=`c60%?eB;5%E9tkD_rz`HkKQE+WqNDbM{_aEf~MqUnq`
+z2*Z7mH1}}yn7j9S{<CYC=~qMd&o39DNOoq`Bd-d=uQdIV%yT6!@|~FP_KNOSDMooI
+zluz6%<a;nEQ;`{fzRvKa_|gl8dDz#kBff%|U69-LKyWl|tE#nN+YfG>dB{(!TxToz
+zawUiIe)R`+!tnVn+BX-JcYJzbmmq{2*>BZUQhZ^?TugJih#p?Ap`#=+5C!-G#cCH4
+zJ@B<#SucNYv4i(TziiP+HGy-zTLTqG?D39>MKvd}aOnT>1g{RT#bSkLx&COTV>RQl
+zSW1X1S%22bWIsi*ULfClLceh=7*#ng%Pa}q0DKz1{#!R?f}Hy%9>;pb!uO)bv`)5N
+z!Mglhv3vI9!Q&Ph7yIPWVA(xYsiXR?c=V6^NwbO~*tFfv!u&)D>~`Pjv0<?eT2B0s
+zpi_sbX5Yq0|K8?td&2*%*@5&A?0@}KveOFvh{;`~^jd)@OASxt)>$JJO<~fHFEx>V
+zk!^vbKTOyCp1AUP6!UV4@WU<M(S#qT^@xjWq?%wBOIgAX&!4zK__5z=BtPNTws0o>
+z_bxb`C;UXbn@(ji(SM(+IYj1f8GXWGfc&rBIg)xI3>;2Mm-r#00uounpAh~XR6WxF
+zfo(8`@ZV;sApF>R)=~VZzANn8>reP`{Cz*dkDHdH2|sqP*dP}9^9kd8=8Ki!0(LyW
+z+hbr9C57*NXWDl)m={)@n7X=uojKYeHR%4H<^}YB@!D~1+zPbC%ql*<3xiCedc03K
+z&9J&>mL6A}59Shx$=|hE4ScQG6E1!?j%c?t`L8q4u@C(zCg;<^0ZlQ33GHaWM4?w!
+z^u_^=#DF7f=hEPjJX4`0?X$3IC^^!RyMU<w))zm@$nndmCWE*RT2*}WK(1J+ti@t2
+zFu0ZYbZd(T5Ie7RuCKfdv$IPMo-w%st>zqd*9g^+>&LXW4aEN`l^iAWr<LZ-7NDxJ
+z16LGuZj!$n)t!kRIQ-o(dc~NLV>8^Gdr<<9n;&bcNN2~jJ_kGN?@8dltgkNLy{dtj
+zwvDev%yy_**~?YsyCU#r=o_nEa)Y-oU(ob?9}N?~AI>x|R>MIXWblUxZh%Lha@el^
+z+rO!&p#magv#eMT2Lj2J%iz3c0AivjO>Lg_Ly8&BzDI5aLotrAGV!)j+(~!Y)e;>@
+z`00P0$@s_C&awug99z#hMT5ttshc?>)4^|nAo0}Set>O*$M)>)me|nnmEKRY2HgK9
+zO2*>rzx+p~$L<n-%98;i4we3MNhc3{FYcC`YpEpt34(Fx{6<y~P@coEi^{D3N#%t5
+zzNU=tVIHI9Y90HayTXf)G?|8}z12s3%)8{*&K>~`hbn#R+?0T)Wz2k7E<g5t#8Ve>
+zNEO-)etvRu#1k%9Dyzw5`2q8X9_(M`E%0$ZiO+AgL}2&GwEYkMxZ^63J4^8#2JlUy
+zXovE&J)9EEOfJMh(BsNF<0OhL?z5fG%B&&#KMG}dFX5&bPW^i?+M%iSAYDi856jdY
+zP{9*2t$NS_oZ_z@9PvrQo_3R066~_D!<@zeha<W8*3eNgHOU*Waw=NXLi;*4mp1Ge
+z+n#~rw)ZLKM<rl|k)_>#)||no->Zd$3csg1vDA}(ms&{r>mJ#X{xd<^Z<01Bq17i*
+z*QoFIq40)|KE~<e;J+)PKM6m5%U;sYyLN^2|LOic`PC*Kd5kR*ewau(PWa)sMH=CU
+zmvY=!;yDcP1$Q;VkB@!gOCtP_yhTa>*O2f3^V7M{|BK(;A4sl))9st1z>1P~M~GuF
+zxLvO>GnyCzj`PWqezVmf(%&y9M*8(!XoMeMG`>mr;pXjHgdcJ*9VGlP&{a+T&zdvP
+zMec~8wPYKkxRyiW@1xE5KkvB!RvrO-b+e9+cs~b>75LEA%C;MQJJcyYP-Kc)Xb<cT
+zx7Z--c2)n>Pfl<`o2s(c<P3DXU|w-CGYGp?xi5d0wM5LV7mkKp@g>^Xp~e&8Krr~#
+zRQZ(%@SXYX4aPNMeKtNPF)#r@2g}IfStI;$tfxBmHytO^lOpvV<q_>)oMBK)w$s+f
+zWF8D9-o}eaGNK__nI#Jd$D7xLSh*vktg3VCBhSHZF8#u7(FyQ#Pj^N5(OPo+3<|wQ
+zj{jx@@qme<6g_^R6eN9oLl2N3-zU`CsagXVtL$Pic90rlM0Z?b`$F^5F1+f-CIFS3
+z3~q`Fio;D$hu12zI3l{K>(6y+21q)%Tf&E37g6;X*53L)SW{$^S@(Khe58fLs&%tF
+zey{#%-*|;Aun;}jXdg?)Efs}{MWHJ?T2ri{(V%mHX|X)v5@4dVdg&eUM!ToBnw)OS
+zz%Bt(C5;xDa5=Cb<cetk;aBS5BlA{{wr1TU%AxN2LI(P)z1`uoO(vrKiO_IbISXD(
+zefq9HTmt{zt!i5@Pz`@pGIJ>3OCtZD&7p}bzs+o6#Ang8dIX4@{vbazM!x@~OJnjb
+z%Ij)cekayX{i^YJ5lyazGWi_bEg#oIM?pc&KklqBu+IF>%_$r7dQX3bwWkg6z3A!|
+z$7BY6&YAH#nEPUZ30a8^?9Mp*bc{}Wv@z`Xdr-hmFBA>v7jL$`YX)hl3XhJic)_sG
+zCH6GCaGY{deGjU&fm$c8l;BJYc!c`QXIVA@f4-zRQV^C5UECge368~+^`}ynPG0|^
+z-F2kH>-;hBqzmj7t#3hJUFEdGrL9rI&dk#1xjB&bt6cerUOKGl42SZ<<=Ey)n8&Ka
+zaU7X(QlU#f3^V`!8e&#k1I>&@ow#n_z)^Nek>-6KFj3;h4z|-z7zU30q<_upJ)~dv
+zAwTKY8~ntY+F^(aGmmbtS2Y52;@)z~jV54&yeH}R<Jd*|-v)dl{kaR`34URbz`K)A
+z-1e>+Hvdi~{8$JM5q@~_-rwD*)&~D=oiD?g7I;UihBx8=C8A3DJNdr+&rh*Da)I>U
+z`dC5u=>h)*qct|zN?f59MVQuC4>TB~Z3^@f!hfs5g7n9EWs?3jy^B$+4#%OnkL$rM
+z{V>SrULpKAEK!T_L!;M$(dK;~_%>~}(QWr6!!`>i4By*?>G&g?_a-L1B}J37&{Yf$
+zKVv!Jxa5tlkGFCCj1NJd#gC-yU+;j7>4pQ&r5ezIm1FIP?fTe_CTc!YLdW|Sm<qNg
+zhk#Wn5BFMAa@?K~eq93kVl_{f&J-e*nk-&}Jw(0MjehsfM3rXR>o<Ol#pVJm`;-ek
+zAy4`Xz4S?P{2$d7`1fAh+nU8hIixOs$U_;orKATl?;=S(LG(l+8g;z>v2)HN7n<1~
+z(5o3Khb7x*6;F>=6YZxcQmmD@{^_<=EyOtZYxMU`aPID<Gg}A9ys)i$HjUu_0G4H!
+AegFUf
+
+literal 0
+HcmV?d00001
+
+diff --git a/home_page/_data/records.yml b/home_page/_data/records.yml
+index 3b805c4..9ee5fbc 100644
+--- a/home_page/_data/records.yml
++++ b/home_page/_data/records.yml
+@@ -642,6 +642,29 @@ records:
+     history:
+       - {date: "2026-10-15", decimal: "0.001531165", lengths: 'even L ≥ 4 rungs', tier: certified, pr: 13,
+          method: 'an earlier computation from the same seed'}
++  - id: ladder-Jperp-1
++    family: heisenberg-ladder
++    parameter: '$J_\perp = 1$ (isotropic)'
++    params: {Jperp: "1"}
++    lengths: {L0: 32}
++    bound: {value: "1293001613416843/9007199254740992", decimal: "0.143552016"}
++    seed: {n0: 32, beta0: "99/5"}
++    numerical_gap: "0.502"
++    tier: certified
++    method: 'moment-and-trial seed'
++    lean: {name: Leaderboard.Records.HeisenbergLadder.Jperp_1, r: "1715473/100000", beta: "99/5", decimal: "0.143549188"}
++    certificate: data/models/heisenberg_ladder_isotropic/certificate_J1.json
++    date: "2026-12-04"
++    pr: null
++    contributors: ['timkmecl']
++    notes: >-
++      The seed $(32, 99/5)$ comes from twisted traces on rings of $4, 6, 8$ rungs (three symmetry
++      sectors, polynomial filters, capped masses at order 8, temperature lifting $9/5$) and a
++      $\chi = 32$ matrix-product trial state on $64$ rungs
++      (`code/models/heisenberg_ladder_isotropic/`). Besides the seeded record, Lean 4 proves the gap
++      from the finite inputs alone: `CertifiedGaps.HeisenbergLadder.Magic.gap_of_inputs` assumes only
++      the nine trace enclosures and the trial-state eigenvalue (the sector form of the twisted traces
++      and the seed are proved). Rings with $4 \le L < 32$ are not covered.
+   # ---------------------------------------------------------------- two-leg-tfim
+   - id: two-leg-tfim-g-11-4
+     family: two-leg-tfim
+-- 
+2.43.0
+

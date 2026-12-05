@@ -1,0 +1,784 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\setlength{\emergencystretch}{3em}
+\numberwithin{equation}{section}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\C}{\mathbb C}
+\newcommand{\bS}{\mathbf S}
+\newcommand{\cG}{\mathcal G}
+\newcommand{\cK}{\mathcal K}
+\newcommand{\cC}{\mathcal C}
+
+\title{A uniform spectral gap for the isotropic two-leg\\ spin-$\tfrac12$ Heisenberg ladder}
+\author{Tim Kmecl\thanks{\texttt{tim.kmecl.tk@gmail.com}. Prepared with AI assistance; see Section~\ref{sec:provenance}.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We prove that the periodic two-leg spin-$\tfrac12$ Heisenberg ladder with equal leg and rung couplings has,
+for every even number of rungs $L\ge32$, a unique ground state and a spectral gap $\gamma_L>0.1435$, against the
+numerical value $\approx0.502$. The proof is computer-assisted. Its analytic part is self-contained up to
+standard facts of linear algebra and elementary functional analysis, and all numerical inequalities are verified in
+ball arithmetic. Analytically, we construct a self-adjoint spatial transfer operator for the ladder
+with a real action of the 24 proper signed permutations, decompose its spectrum into three tetrahedral
+sectors, and prove a doubling criterion that propagates two purity estimates, at lengths $n_0$ and $2n_0$ and one
+temperature, to a uniform gap at all larger even lengths. Computationally, we enclose in ball arithmetic the complete
+spectra of the twisted Hamiltonians on rings of $4$, $6$ and $8$ rungs and the energy of one matrix-product
+trial state on $64$ rungs. Polynomial filters on the sector moments turn these into the two purity estimates at
+length $32$. The deduction of the gap from these finite inputs is also formally verified in Lean~4. The method adapts the spin-one argument of an OpenAI preprint and the rational doubling chain of
+Lu. Earlier certificates for this ladder exist only at five rung couplings $J_\perp\ge2.488$.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction and result}\label{sec:intro}
+
+For $L$ rungs with periodic boundary conditions, the two-leg spin-$\tfrac12$ Heisenberg ladder is
+\begin{equation}\label{eq:H}
+H_L=J_\perp\sum_{j\in\mathbb Z_L}\bS_{1,j}\cdot\bS_{2,j}
++\sum_{j\in\mathbb Z_L}\sum_{a=1,2}\bS_{a,j}\cdot\bS_{a,j+1},
+\end{equation}
+acting on $(\C^2\otimes\C^2)^{\otimes L}$, where $\bS_{a,j}$ is the spin-$\tfrac12$ operator on leg $a$ of
+rung $j$. Write $E_0(L)<E_1(L)$ for its two lowest distinct eigenvalues and $\gamma_L=E_1(L)-E_0(L)$.
+
+\begin{theorem}\label{thm:main}
+Let $J_\perp=1$. For every even $L\ge32$ the ground state of $H_L$ is unique and
+\[
+\gamma_L>\frac{\log 17.15473}{99/5}>0.1435 .
+\]
+\end{theorem}
+
+The ladder is the minimal model of the cuprate ladder compounds and has been known numerically to be gapped
+since the early 1990s~\cite{DRS92,BDRS93,WNS94}. At $J_\perp=1$, quantum Monte Carlo gives the gap $0.502(5)$~\cite{GBW96}
+(an earlier estimate was $0.504$~\cite{WNS94}) and the correlation
+length $\approx3.2$ rungs. Rigorous gap results were previously limited to the strong-rung regime. In the
+computer-assisted framework of Lu~\cite{Lu26}, uniform gaps for all even $L\ge4$ are certified at the five
+rung couplings $J_\perp\in\{4,\tfrac72,3,\tfrac52,163069/65536\approx2.488\}$, and Lu reports that four-rung seeds fail
+at $J_\perp=326133/131072$ on his search grid, and for every inverse temperature at $J_\perp=2$ and $J_\perp=\tfrac32$.
+
+\paragraph{Strategy.} We follow the purity bootstrap of~\cite{OAI268}, which proved the spin-one Haldane gap.
+One partition function $Z_L(b)$ carries two probability distributions, the Gibbs weights of the
+physical spectrum and the normalized powers $|\lambda_i(b)|^L/Z_L(b)$ of the eigenvalues of a spatial
+transfer operator. Squaring the first doubles the inverse temperature, and squaring the second doubles the length.
+Their purities control each other (Section~\ref{sec:bootstrap}), so two purity estimates at one point
+$(n_0,b_0)$ propagate to all larger even lengths and give a uniform gap. The two initial estimates are
+obtained from short rings. Twisted partition functions on rings of $4,6,8$ rungs bound the spatial eigenvalues
+in each symmetry sector by polynomial filters, and a single trial state on $64$ rungs forces a dominant spatial
+weight (Section~\ref{sec:seed}). Compared with~\cite{OAI268}, the ladder needs a new transfer construction
+(each rung is a four-dimensional site carrying an on-site term, and the spins are half-integer), which we give
+in Section~\ref{sec:transfer}. The ladder's short correlation length lets the initialization succeed with
+much smaller rings. The final doubling step uses Lu's rational chain criterion~\cite{Lu26}, which we state and
+prove in the form needed (Theorem~\ref{thm:chain}).
+
+\paragraph{What is proved by computer.} Three finite statements are established by machine computation with
+rigorous error control (Section~\ref{sec:computations}): (i) enclosures of all $3(4^4+4^6+4^8)=209{,}664$ eigenvalues of the
+twisted Hamiltonians on rings of $4,6,8$ rungs, of width at most $4.7\times10^{-12}$, computed in ball arithmetic
+(Arb~\cite{Arb}); (ii) the energy of an explicit matrix-product state on $64$ rungs, computed rigorously in ball arithmetic;
+(iii) finitely many rational and ball-arithmetic inequalities. Everything else is proved in the text. The
+step from (i) and (ii) to the theorem (the sector form of the twisted traces, the seed proposition and the doubling
+chain) is also formally verified in Lean~4, and (i), (ii) are reproduced by a second, independent implementation
+(Section~\ref{sec:provenance}).
+
+\paragraph{Notation.} $\Tr$ is the trace, $\|\cdot\|$ the operator norm and $\|\cdot\|_F$ the Frobenius norm.
+For a self-adjoint (finite) matrix, $\lambda_1\le\lambda_2\le\cdots$ are its eigenvalues with multiplicity. The eigenvalues $\lambda_i(b)$ of the compact operator in Proposition~\ref{prop:transfer} are enumerated but not ordered. Throughout,
+$a\in\R$ is a fixed energy shift per rung, and for $b>0$ and $L\ge2$
+\begin{equation}\label{eq:Z}
+Z_L(b)=\Tr e^{-b(H_L+aL)} .
+\end{equation}
+Some letters have a local meaning in different sections. The letter $C$ always denotes the cyclic rotation (the constant of the Remark in Section~\ref{sec:bootstrap} is $C_0$), and $P$ denotes
+an element of $D_2$. The letters $p,q$ are defect bounds, except for the integer $q$ of Lemma~\ref{lem:capped}, and $m$ is a local integer or bound (an event count, a momentum, a half-length or a capped mass).
+
+\section{Twisted Hamiltonians and the rung algebra}\label{sec:model}
+
+\subsection{The symmetry group and twists}
+Let $\cG\subset SO(3)$ be the group of the $24$ proper signed permutation matrices. For $g\in\cG$ and each
+coordinate $\alpha\in\{x,y,z\}$ write
+\begin{equation}\label{eq:signed-perm}
+g\,e_\alpha=\epsilon_g(\alpha)\,e_{\sigma_g(\alpha)},\qquad \epsilon_g(\alpha)\in\{\pm1\}.
+\end{equation}
+Inside $\cG$ we use $D_2=\{1,P_x,P_y,P_z\}$, the rotations by $\pi$ about the axes, and the cyclic rotation
+$C$ with $e_x\mapsto e_y\mapsto e_z\mapsto e_x$. Conjugation by $C$ permutes $P_x,P_y,P_z$ cyclically.
+
+For a rotation $g\in SO(3)$ let $D(g)=U\otimes U$ act on one rung, where $U\in SU(2)$ is either lift of $g$.
+This operator is independent of the lift, and $D(g)S^\alpha_aD(g)^{-1}=\sum_\beta g_{\beta\alpha}S^\beta_a$, i.e.\
+$D(g)\bS_aD(g)^{-1}=g^{T}\bS_a$ with $\bS_a$ read as a column of operators ($\bS_a$ is a vector operator). For $L\ge2$ the \emph{twisted Hamiltonian} $H_L(g)$ is obtained from~\eqref{eq:H} by replacing the two seam bonds
+$\bS_{a,L-1}\cdot\bS_{a,0}$ ($a=1,2$) by $\bS_{a,L-1}\cdot\bigl(D(g)\bS_{a,0}D(g)^{-1}\bigr)$. We write
+$Z_L(b,g)=\Tr e^{-b(H_L(g)+aL)}$, so $Z_L(b)=Z_L(b,1)$.
+
+\begin{lemma}[Conjugation invariance]\label{lem:conj}
+For rotations $g,W\in SO(3)$, $H_L(WgW^{-1})$ is unitarily equivalent to $H_L(g)$. Hence $Z_L(b,g)$ depends
+only on the conjugacy class of $g$. In particular $Z_L(b,C)=Z_L(b,R_z(2\pi/3))$, where $R_z(\theta)$ is the
+rotation by $\theta$ about $e_z$.
+\end{lemma}
+\begin{proof}
+Let $\mathcal W=D(W)^{\otimes L}$. Every rung term and every non-seam leg term is $SU(2)$-invariant, hence fixed
+by conjugation with $\mathcal W$. For the seam term, read $\bS_j$ as a column of operators, so that
+$\bS_{L-1}\cdot(D(g)\bS_0D(g)^{-1})=\bS_{L-1}^{T}g^{T}\bS_0$. Conjugation by $\mathcal W$ replaces $\bS_j$ by
+$W^{T}\bS_j$ on every rung (the scalar matrix entries are untouched), so the seam term becomes
+\[
+(W^{T}\bS_{L-1})^{T}g^{T}(W^{T}\bS_0)=\bS_{L-1}^{T}\,(WgW^{T})^{T}\,\bS_0
+=\bS_{L-1}\cdot\bigl(D(WgW^{-1})\bS_0D(WgW^{-1})^{-1}\bigr),
+\]
+using $W^{T}=W^{-1}$.
+Finally, $C$ is the rotation by $2\pi/3$ about $(1,1,1)/\sqrt3$, and choosing $W\in SO(3)$ with
+$W(1,1,1)/\sqrt3=e_z$ gives $WCW^{-1}=R_z(2\pi/3)$.
+\end{proof}
+
+In the computations we realize the twists by $D(R_z(\theta))=e^{-i\theta(S^z_{1,0}+S^z_{2,0})}$ on rung $0$ of the
+seam with $\theta=\pi$ (this is $P_z\in D_2$) and $\theta=2\pi/3$ (conjugate to $C$). Equivalently, the seam
+hopping terms $S^+_{a,L-1}S^-_{a,0}$ acquire the phase $e^{i\theta}$.
+
+\subsection{The rung in the magic basis}
+On one rung, use the orthonormal basis
+\begin{equation}\label{eq:magic}
+\tfrac{1}{\sqrt2}(|{\uparrow\uparrow}\rangle+|{\downarrow\downarrow}\rangle),\
+\tfrac{i}{\sqrt2}(|{\uparrow\uparrow}\rangle-|{\downarrow\downarrow}\rangle),\
+\tfrac{i}{\sqrt2}(|{\uparrow\downarrow}\rangle+|{\downarrow\uparrow}\rangle),\
+\tfrac{1}{\sqrt2}(|{\uparrow\downarrow}\rangle-|{\downarrow\uparrow}\rangle).
+\end{equation}
+The first three vectors are the Cartesian triplet states (up to phases), the fourth is the singlet.
+
+\begin{lemma}[Rung algebra]\label{lem:rung}
+In the basis~\eqref{eq:magic}:
+\begin{enumerate}
+\item[(F1)] $S^\alpha_{1}=iA_\alpha$ and $S^\alpha_{2}=iB_\alpha$ with the real antisymmetric matrices of
+Appendix~\ref{app:matrices}, each of operator norm $\tfrac12$. Consequently, for a leg bond between rungs $j$ and $j+1$,
+\begin{equation}\label{eq:bond}
+-\bS_{a,j}\cdot\bS_{a,j+1}=\sum_{\alpha}X_{a\alpha}(j)\,X_{a\alpha}(j+1),
+\qquad X_{1\alpha}=A_\alpha,\ X_{2\alpha}=B_\alpha .
+\end{equation}
+\item[(F2)] $h_r:=\bS_1\cdot\bS_2=\mathrm{diag}(\tfrac14,\tfrac14,\tfrac14,-\tfrac34)$ is real symmetric.
+\item[(F3)] For every $g\in\cG$, $D(g)$ is a real orthogonal matrix $R_g$, which commutes with $h_r$ and satisfies
+\begin{equation}\label{eq:covariance}
+R_g X_{a\alpha}R_g^{T}=\epsilon_g(\alpha)\,X_{a\sigma_g(\alpha)}\qquad(a=1,2,\ \alpha\in\{x,y,z\}).
+\end{equation}
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+All statements are identities between the explicit $4\times4$ matrices listed in Appendix~\ref{app:matrices}, and they
+can be checked by hand. (F1): $(iA)(iA)=-A\otimes A$ summed over $\alpha$ gives~\eqref{eq:bond}. (F3): $D(g)$
+fixes the singlet and acts on the triplet as the vector representation. In the basis~\eqref{eq:magic} this is
+$R_g=\mathrm{diag}(O_g,1)$ with a real signed permutation $O_g$ (listed in Appendix~\ref{app:matrices} for
+$P_x,P_z,C$). Covariance~\eqref{eq:covariance} is the vector-operator property $D(g)S^\alpha_aD(g)^{-1}
+=\sum_\beta g_{\beta\alpha}S^\beta_a=\epsilon_g(\alpha)S^{\sigma_g(\alpha)}_a$, by~\eqref{eq:signed-perm}. We have also verified all
+identities in exact symbolic arithmetic for all $24$ elements of $\cG$ (supplementary file
+\texttt{algebra\_check.py}).
+\end{proof}
+
+By~\eqref{eq:bond} and~(F3), in the magic basis
+\begin{equation}\label{eq:H-magic}
+H_L(g)=\sum_jJ_\perp h_r(j)\;-\!\!\sum_{j=0}^{L-2}\sum_{\ell\in\Lambda}X_\ell(j)X_\ell(j+1)
+\;-\;\sum_{\ell\in\Lambda}X_\ell(L-1)\,\bigl(R_gX_\ell R_g^T\bigr)(0),
+\end{equation}
+with the six labels $\Lambda=\{1,2\}\times\{x,y,z\}$ and $\ell=(a,\alpha)$.
+
+\section{Spatial transfer operator}\label{sec:transfer}
+
+\subsection{Histories and the kernel}
+Fix $b>0$. A \emph{link history} is a finite list $x=((t_1,\ell_1),\dots,(t_k,\ell_k))$ with $k\ge0$,
+$0<t_1<\dots<t_k<b$ and $\ell_i\in\Lambda$. Let $\Omega_b=\bigsqcup_{k\ge0}\Lambda^k\times\Delta_k(b)$, where
+$\Delta_k(b)$ is the open simplex, with the measure $\mu$ equal to counting measure on labels times Lebesgue
+measure (unit mass on the empty history). Then $\mu(\Omega_b)=\sum_k6^kb^k/k!=e^{6b}$. Let
+$\cK_b=L^2(\Omega_b,\mu;\C)$ and let $\kappa$ denote complex conjugation on $\cK_b$.
+
+For $x,y\in\Omega_b$ with no common time, merge their events in increasing time,
+$0<s_1<\dots<s_m<b$ with labels $\ell_1,\dots,\ell_m$, and define
+\begin{equation}\label{eq:kernel}
+k_b(x,y)=\Tr\Bigl[e^{-(b-s_m)J_\perp h_r}X_{\ell_m}e^{-(s_m-s_{m-1})J_\perp h_r}\cdots
+X_{\ell_1}e^{-s_1J_\perp h_r}\Bigr].
+\end{equation}
+On the null set of pairs with a common time, put $k_b=0$.
+
+\begin{lemma}\label{lem:kernel}
+$k_b$ is real, symmetric ($k_b(x,y)=k_b(y,x)$) and bounded, with $|k_b|\le4e^{3|J_\perp|b/4}$. The integral operator
+$K_b$ with kernel $k_b$ is self-adjoint, Hilbert--Schmidt with $\|K_b\|_{HS}^2\le16e^{3|J_\perp|b/2}e^{12b}$, and
+commutes with $\kappa$.
+\end{lemma}
+\begin{proof}
+The right side of~\eqref{eq:kernel} depends only on the merged chronological list, which is symmetric in $x,y$
+because each event inserts the same matrix $X_\ell$ whichever history it comes from. Reality follows from~(F1)--(F2).
+Each factor has norm at most $e^{3|J_\perp|t/4}$ or $\tfrac12$, and the trace of a $4\times4$ matrix is at most
+$4$ times its norm. The Hilbert--Schmidt bound follows from $\mu(\Omega_b)=e^{6b}$. A real symmetric bounded kernel
+on a finite measure space defines a self-adjoint Hilbert--Schmidt operator commuting with $\kappa$.
+\end{proof}
+
+\subsection{Rotations}
+For $g\in\cG$ let $\sigma_g$ act on labels by $\sigma_g(a,\alpha)=(a,\sigma_g(\alpha))$ and on histories by
+relabeling every event. This action preserves $\mu$. Put $s_g(x)=\prod_{(t,(a,\alpha))\in x}\epsilon_g(\alpha)$ and
+\begin{equation}\label{eq:Ug}
+(U_gf)(x)=s_g(\sigma_g^{-1}x)\,f(\sigma_g^{-1}x).
+\end{equation}
+
+\begin{lemma}\label{lem:rep}
+$g\mapsto U_g$ is a unitary representation of $\cG$ on $\cK_b$ commuting with $\kappa$ and with $K_b$, and the
+kernel of $K_bU_g$ is $k_b(x,\sigma_gy)s_g(y)$.
+\end{lemma}
+\begin{proof}
+From $ghe_\alpha=\epsilon_h(\alpha)\epsilon_g(\sigma_h\alpha)e_{\sigma_g\sigma_h\alpha}$ we get
+$\sigma_{gh}=\sigma_g\sigma_h$ and $s_{gh}(x)=s_h(x)s_g(\sigma_hx)$. Hence $s_{gh}(\sigma_{gh}^{-1}x)=s_h(\sigma_h^{-1}\sigma_g^{-1}x)\,s_g(\sigma_g^{-1}x)$, which is $U_gU_h=U_{gh}$. Unitarity
+and reality are clear. Conjugating the trace~\eqref{eq:kernel} by $R_g$ and using~(F3), which leaves
+$e^{-tJ_\perp h_r}$ fixed and replaces each $X_\ell$ by $\epsilon_g(\alpha)X_{\sigma_g\ell}$, gives
+$k_b(\sigma_gx,\sigma_gy)=s_g(x)s_g(y)k_b(x,y)$. Hence
+$(K_bU_gf)(x)=\int k_b(x,\sigma_gy)s_g(y)f(y)\,d\mu(y)$, and the covariance identity shows this equals
+$(U_gK_bf)(x)$.
+\end{proof}
+
+\subsection{The transfer identity}
+\begin{proposition}[Spatial transfer]\label{prop:transfer}
+For $b>0$ put $X_b=e^{-ab}K_b$. For every $n\ge2$ and $g\in\cG$,
+\[
+Z_n(b,g)=\Tr\bigl(X_b^nU_g\bigr).
+\]
+In particular $X_b$ is compact and self-adjoint with real eigenvalues $(\lambda_i(b))$, $\sum_i\lambda_i(b)^2<\infty$,
+and $Z_n(b)=\sum_i\lambda_i(b)^n$ for $n\ge2$, which for even $n$ equals $\sum_i|\lambda_i(b)|^n$.
+\end{proposition}
+
+\begin{proof}
+\emph{Cycle trace.} For $n\ge2$ the product of $n$ Hilbert--Schmidt operators with bounded kernels on a finite
+measure space is trace class and its trace is the iterated integral of the kernels around a cycle (by Fubini, since all
+integrands are bounded). By Lemma~\ref{lem:rep},
+\begin{equation}\label{eq:cycle}
+\Tr(K_b^nU_g)=\int\prod_{j=0}^{n-2}k_b(x_j,x_{j+1})\;k_b(x_{n-1},\sigma_gx_0)\,s_g(x_0)\,d\mu^n .
+\end{equation}
+
+\emph{Interaction picture.} Write $H_n(g)=H^{(0)}+V$ with $H^{(0)}=J_\perp\sum_jh_r(j)$, a sum of commuting
+on-site terms, and $V$ the remaining leg part, so that by~\eqref{eq:H-magic} $-V$ is a sum over the $n$ links and the six labels of
+products $X_\ell\otimes X'_\ell$ on the two end rungs, where $X'_\ell=X_\ell$ except at the rung-$0$ end of the seam
+link, where $X'_\ell=R_gX_\ell R_g^T=\epsilon_g(\alpha)X_{\sigma_g\ell}$. The Dyson series
+\[
+e^{-bH_n(g)}=\sum_{k\ge0}\int_{\Delta_k(b)}e^{-(b-t_k)H^{(0)}}(-V)e^{-(t_k-t_{k-1})H^{(0)}}\cdots(-V)
+e^{-t_1H^{(0)}}\,dt
+\]
+converges absolutely in norm, since $\|V\|\le6n/4$ and $\|e^{-tH^{(0)}}\|\le e^{3|J_\perp|nt/4}$. Expanding each
+factor $-V$ into its $6n$ terms, a term of the expansion is specified by assigning to every link a history
+(the events placed on it), and the corresponding operator is a tensor product over rungs, because operators on
+different rungs commute and $e^{-tH^{(0)}}=\bigotimes_je^{-tJ_\perp h_r}$. The trace of a tensor product is the
+product of the traces. At rung $j$, the factor is the time-ordered product, later times to the left, of the
+matrices inserted by the events on its two incident links, interlaced with the propagators
+$e^{-\Delta t\,J_\perp h_r}$, which is exactly~\eqref{eq:kernel}. The sum of absolute values of all terms is at most
+$4^ne^{3|J_\perp|nb/4}\sum_k(6nb/4)^k/k!<\infty$, so the regrouping by links is justified.
+
+\emph{Identification.} Label the links $e_0=(n-1,0)$ (the seam) and $e_j=(j-1,j)$ for $1\le j\le n-1$. For $n=4$
+these are $e_0=(3,0)$, $e_1=(0,1)$, $e_2=(1,2)$, $e_3=(2,3)$, and rung $j$ is the common endpoint of $e_j$ and $e_{j+1}$
+(indices of links mod $n$), so rungs $1,2,3,0$ contribute the factors for $(e_1,e_2),(e_2,e_3),(e_3,e_0),(e_0,e_1)$. Rung
+$j\in\{1,\dots,n-2\}$ contributes $k_b(e_j,e_{j+1})$ and rung $n-1$ contributes $k_b(e_{n-1},e_0)$. At rung $0$
+the seam events insert $\epsilon_g(\alpha)X_{\sigma_g\ell}$, so rung $0$ contributes $s_g(e_0)k_b(\sigma_ge_0,e_1)$.
+Hence
+\[
+\Tr e^{-bH_n(g)}=\int s_g(e_0)\,k_b(\sigma_ge_0,e_1)\,k_b(e_1,e_2)\cdots k_b(e_{n-1},e_0)\,d\mu^n .
+\]
+Using the symmetry of $k_b$ and renaming $x_0=e_0$, $x_1=e_{n-1},\dots,x_{n-1}=e_1$ turns the integrand into that
+of~\eqref{eq:cycle}. Multiplying by $e^{-abn}$ proves the identity. The remaining claims follow from the spectral
+theorem for compact self-adjoint operators (with $U_1=1$).
+\end{proof}
+
+\begin{remark}[The finite-dimensional route]\label{rem:trotter}
+The Lean formalization (Section~\ref{sec:provenance}) avoids the infinite-dimensional space $\cK_b$. It uses
+the transfer matrices of CertifiedGaps~\cite{Lu26}. For the Trotterized ring, $\Tr(\text{slice})^M$ equals
+$\Tr T^N$ for a finite, positive semidefinite matrix $T$, and the inequalities needed below pass to the limit
+$M\to\infty$. Proposition~\ref{prop:transfer} gives the same inequalities directly, without that limit.
+\end{remark}
+
+\section{Symmetry sectors}\label{sec:sectors}
+
+\begin{lemma}[Sector moments]\label{lem:sectors}
+For each $b>0$ there are three real lists $\iota=(\iota_i)$, $o=(o_i)$, $\nu=(\nu_i)$, square-summable, such that
+with $I_n=\sum\iota_i^n$, $O_n=\sum o_i^n$, $N_n=\sum\nu_i^n$, for all $n\ge2$,
+\begin{equation}\label{eq:sector-traces}
+Z_n(b)=I_n+2O_n+3N_n,\qquad Z_n(b,P)=I_n+2O_n-N_n,\qquad Z_n(b,C)=I_n-O_n,
+\end{equation}
+where $P$ is any element of $D_2\setminus\{1\}$. The full eigenvalue list of $X_b$ is $\iota\cup o\cup o\cup\nu\cup\nu\cup\nu$.
+Equivalently,
+\begin{equation}\label{eq:sector-inversion}
+I_n=\frac{Z_n+3Z_n(P)+8Z_n(C)}{12},\quad O_n=\frac{Z_n+3Z_n(P)-4Z_n(C)}{12},\quad N_n=\frac{Z_n-Z_n(P)}4 .
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+The operators $U_P$, $P\in D_2$, are commuting real involutions, so $\cK_b=\bigoplus_\chi\cK_\chi$ over the four
+characters $\chi$ of $D_2$, with $U_P=\chi(P)$ on $\cK_\chi$, and $X_b$ preserves each $\cK_\chi$. From
+$U_PU_C=U_CU_{C^{-1}PC}$, $U_C$ maps $\cK_\chi$ onto $\cK_{\chi\circ\mathrm{Ad}_{C}^{-1}}$. Since $C$ permutes
+$P_x,P_y,P_z$ cyclically, $U_C$ permutes the three nontrivial characters cyclically and preserves the trivial one,
+$\cK_1$. As $U_C$ commutes with $X_b$, the restrictions of $X_b$ to the three nontrivial spaces are unitarily
+equivalent. Let $\nu$ be the eigenvalue list of one of them.
+
+On $\cK_1$, $U_C^3=U_{C^3}=1$, so $\cK_1=\cK^{(1)}\oplus\cK^{(\omega)}\oplus\cK^{(\bar\omega)}$ by eigenvalues of $U_C$,
+$\omega=e^{2\pi i/3}$, each invariant under $X_b$. Since $U_C$ and $X_b$ commute with $\kappa$, $\kappa$ maps
+$\cK^{(\omega)}$ onto $\cK^{(\bar\omega)}$ and intertwines the restrictions of $X_b$. Their (real) eigenvalue lists
+therefore coincide, and we call this common list $o$. Let $\iota$ be the eigenvalue list on $\cK^{(1)}$.
+
+For $n\ge2$, $X_b^n$ is trace class and traces may be computed in a basis adapted to the decomposition. This gives
+$\Tr X_b^n=I_n+2O_n+3N_n$. For $P\ne1$ exactly one nontrivial character is $+1$ on $P$, so
+$\Tr X_b^nU_P=I_n+2O_n+(1-2)N_n$. The operator $X_b^nU_C$ maps each nontrivial $\cK_\chi$ to a different one, so
+its diagonal blocks there vanish, while on $\cK_1$ it contributes $I_n+(\omega+\bar\omega)O_n=I_n-O_n$. By
+Proposition~\ref{prop:transfer} these traces are $Z_n(b)$, $Z_n(b,P)$, $Z_n(b,C)$.
+\end{proof}
+
+\section{From two purities to a uniform gap}\label{sec:bootstrap}
+
+In this section $(H_L)_{L\ge4\text{ even}}$ is any family of non-scalar self-adjoint matrices, $a\in\R$, and for
+every $b>0$ a real list $(\lambda_i(b))$ with $\sum|\lambda_i(b)|^4<\infty$ satisfies
+$Z_L(b)=\sum_i|\lambda_i(b)|^L$ for even $L\ge4$. By Proposition~\ref{prop:transfer} this holds for the ladder, and the ladder Hamiltonians are non-scalar, because $\Tr H_L=0$ while the state with all spins up has energy $3L/4$.
+For even $n\ge4$ define the spatial and thermal purities
+\begin{equation}\label{eq:purities}
+S(n,b)=\frac{Z_{2n}(b)}{Z_n(b)^2},\qquad T(n,b)=\frac{Z_n(2b)}{Z_n(b)^2}.
+\end{equation}
+The shift $aL$ cancels in both. Let $f(u)=u^2/(2(1-u)^2)$ for $0\le u<1$, an increasing function.
+
+\begin{lemma}[Squaring]\label{lem:square}
+If $w_i\ge0$, $\sum w_i=1$ and $\mathcal P=\sum w_i^2$, the normalized squares $w_i^2/\mathcal P$ have purity $\mathcal P'$ with
+$1-\mathcal P'\le f(1-\mathcal P)$. Consequently $1-S(2n,b)\le f(1-S(n,b))$ and $1-T(n,2b)\le f(1-T(n,b))$.
+\end{lemma}
+\begin{proof}
+$1-\mathcal P'=2\sum_{i<j}w_i^2w_j^2/\mathcal P^2\le2(\sum_{i<j}w_iw_j)^2/\mathcal P^2=(1-\mathcal P)^2/(2\mathcal P^2)=f(1-\mathcal P)$. For $S$ use the weights
+$|\lambda_i(b)|^n/Z_n(b)$, whose squares are the weights at length $2n$. For $T$ use the Gibbs weights
+$e^{-b(\varepsilon_k+an)}/Z_n(b)$ of the physical eigenvalues $\varepsilon_k$, whose squares are the Gibbs
+weights at $2b$.
+\end{proof}
+
+Direct cancellation gives
+\begin{equation}\label{eq:cancel}
+S(n,2b)=S(n,b)^2\,\frac{T(2n,b)}{T(n,b)^2},\qquad T(4n,b)=T(2n,b)^2\,\frac{S(2n,2b)}{S(2n,b)^2},
+\end{equation}
+and both denominators are at most $1$. Put $z(p,q)=1-(1-q)(1-p)^2$.
+
+\begin{lemma}[Coupled update]\label{lem:update}
+Let $n\ge4$ be even and $1-S(n,b)\le p$, $1-T(2n,b)\le q$ with $p,q\in[0,1)$. If
+$p_+\ge f(z(p,q))$ and $q_+\ge f(z(q,p_+))$ with $p_+,q_+\in[0,1)$ and $z(p,q),z(q,p_+)<1$, then
+$1-S(2n,2b)\le p_+$ and $1-T(4n,2b)\le q_+$.
+\end{lemma}
+\begin{proof}
+By~\eqref{eq:cancel}, $S(n,2b)\ge(1-p)^2(1-q)=1-z(p,q)$, and Lemma~\ref{lem:square} with the monotonicity of $f$ gives the
+first claim. Then $T(4n,b)\ge(1-q)^2(1-p_+)=1-z(q,p_+)$, and Lemma~\ref{lem:square} gives the second.
+\end{proof}
+
+\begin{lemma}[Interpolation]\label{lem:interp}
+If $n\le L\le2n$ are even, then $T(L,b)\ge\bigl[T(2n,b)S(n,b)^2\bigr]^{L/(2n)}\ge T(2n,b)S(n,b)^2$.
+\end{lemma}
+\begin{proof}
+For a nonnegative list and $0<p\le q$, $\sum a_i^q\le(\sum a_i^p)^{q/p}$. Applied to the spatial eigenvalues,
+$Z_L(b)\le Z_n(b)^{L/n}$ and $Z_L(2b)\ge Z_{2n}(2b)^{L/(2n)}$. Dividing gives the first inequality. The second holds because the bracket lies in $(0,1]$ and the exponent
+in $[\tfrac12,1]$.
+\end{proof}
+
+\begin{lemma}[Gap from purity]\label{lem:gap-from-T}
+If $T(L,b)\ge1-z$ with $z<\tfrac12$, then the ground state of $H_L$ is unique and
+$e^{-b\gamma_L}\le z/(1-z)$.
+\end{lemma}
+\begin{proof}
+Let $w_k$ be the Gibbs weights at $(L,b)$, counted with multiplicity. Then $\max w_k\ge\sum w_k^2=T(L,b)>\tfrac12$, so
+the maximum is attained only once, so the ground state is unique. If $w_0$ is its weight and $w_1$ the weight of an
+eigenvector at the next distinct energy (it exists since $H_L$ is non-scalar), then
+$e^{-b\gamma_L}=w_1/w_0\le(1-w_0)/w_0\le z/(1-z)$.
+\end{proof}
+
+\begin{theorem}[Chain criterion; cf.~\cite{Lu26}]\label{thm:chain}
+Let $n_0\ge4$ be even, $\beta>0$, $J\ge0$, and let $s_j,t_j\in[0,1]$ $(0\le j\le J)$, $\varepsilon>0$ and $r\ge1$
+satisfy
+\begin{enumerate}
+\item $1-S(n_0,\beta)\le s_0$ and $1-T(2n_0,\beta)\le t_0$;
+\item for $j<J$: $z(s_j,t_j)<1$, $f(z(s_j,t_j))\le s_{j+1}$, $z(t_j,s_{j+1})<1$, $f(z(t_j,s_{j+1}))\le t_{j+1}$;
+\item for $j<J$: $r^{2^j}z(s_j,t_j)<1-z(s_j,t_j)$;
+\item $s_J,t_J\le\varepsilon\le\tfrac1{100}$ and $r^{2^J}\cdot5\varepsilon\le1$.
+\end{enumerate}
+Then for every even $L\ge n_0$ the ground state of $H_L$ is unique and $\gamma_L>\log(r)/\beta$.
+\end{theorem}
+
+\begin{proof}
+Put $n_j=2^jn_0$, $b_j=2^j\beta$. By Lemma~\ref{lem:update} and induction, $1-S(n_j,b_j)\le s_j$ and
+$1-T(2n_j,b_j)\le t_j$ for $j\le J$. Lemma~\ref{lem:update} applies because $z(s_j,t_j)<1$ forces $s_j,t_j<1$, and $s_{j+1}<1$ is forced by
+$z(t_j,s_{j+1})<1$, while $t_{j+1}<1$ follows from item~2 at $j+1$ or, if $j+1=J$, from item~4. For $j\ge J$ define $u_J=\varepsilon$ and $u_{j+1}=5u_j^2$, so $u_{J+i}=(5\varepsilon)^{2^i}/5\le\varepsilon$.
+With $G(u)=\tfrac12\bigl((1-u)^{-1}+(1-u)^{-2}+(1-u)^{-3}\bigr)^2$ one has $f(1-(1-u)^3)=G(u)u^2$ and, for
+$u\le\tfrac1{100}$, $G(u)\le\tfrac92(1-u)^{-6}<5$. If both defects at $(n_j,b_j)$ are at most $u=u_j$, Lemma~\ref{lem:update}
+with $p_+=q_+=5u^2$ applies (both inputs of $f$ are at most $1-(1-u)^3$), so by induction both defects at $(n_j,b_j)$
+are at most $u_j$ for all $j\ge J$.
+
+Fix an even $L\ge n_0$ and choose $j$ with $n_j\le L\le2n_j$. By Lemma~\ref{lem:interp},
+$T(L,b_j)\ge(1-t_j)(1-s_j)^2=1-z_j$ with $z_j=z(s_j,t_j)$ (for $j<J$), respectively $z_j\le1-(1-u_j)^3\le3u_j$
+(for $j\ge J$). For $j<J$, item~3 with $r\ge1$ gives $z_j<\tfrac12$ and
+$e^{-b_j\gamma_L}\le z_j/(1-z_j)<r^{-2^j}$ by Lemma~\ref{lem:gap-from-T}. For $j=J+i$,
+$3u_j/(1-3u_j)\le\tfrac{3}{5\cdot0.97}(5\varepsilon)^{2^i}<(5\varepsilon)^{2^i}\le r^{-2^{J+i}}$ by item~4. In both cases
+$\gamma_L>2^j\log r/b_j=\log r/\beta$, and the ground state is unique.
+\end{proof}
+
+\begin{remark}
+Taking $s_j=t_j=u_j$ with $u_{j+1}=C_0u_j^2$ recovers the bootstrap of~\cite[Prop.~4.4]{OAI268}. If
+$\max(s_0,t_0)\le u_0<\tfrac16$, $G(u_0)\le C_0$, $r'=C_0u_0<1$ and $C_0(1-3u_0)>3$, then for every even $L\ge n_0$ the
+ground state of $H_L$ is unique and $\gamma_L>\log(1/r')/\beta$. Indeed $u_j=C_0^{-1}r'^{2^j}$ is decreasing and $C_0u_j<1$.
+If both defects at $(n_j,b_j)$ are at most $u_j$, Lemma~\ref{lem:update} with $p=q=u_j$ and $p_+=q_+=u_{j+1}$ applies, because
+$f(z(u_j,u_j))=G(u_j)u_j^2\le G(u_0)u_j^2\le u_{j+1}$ ($G$ is increasing) and $z(u_j,u_{j+1})\le z(u_j,u_j)$ (as
+$u_{j+1}\le u_j$). By Lemma~\ref{lem:interp}, $T(L,b_j)\ge(1-u_j)^3\ge1-3u_j>\tfrac12$ for $n_j\le L\le2n_j$, and
+Lemma~\ref{lem:gap-from-T} gives $e^{-b_j\gamma_L}\le3u_j/(1-3u_j)\le3r'^{2^j}/(C_0(1-3u_0))<r'^{2^j}$. This is used only as
+an independent check (Section~\ref{sec:proof}), and the proof of Theorem~\ref{thm:main} does not depend on it.
+\end{remark}
+
+\section{The seed: purities from short rings}\label{sec:seed}
+
+We now derive the hypotheses of Theorem~\ref{thm:chain} from short-ring data. Throughout, $I_n,O_n,N_n$ are the sector
+moments of Lemma~\ref{lem:sectors}, at inverse temperature $b_0$ unless indicated.
+
+\begin{lemma}[Polynomial filter]\label{lem:filter}
+Let $(\lambda_i)$ be a real list with $\sum\lambda_i^4<\infty$ and moments $M_n=\sum\lambda_i^n$. Let $t>0$,
+$v>\sqrt t$ and suppose $t^2M_4-2tM_6+M_8\le\mathcal B$ and $v^4(v^2-t)^2>\mathcal B$. Then $|\lambda_i|<v$ for all $i$.
+\end{lemma}
+\begin{proof}
+$F(x)=x^4(x^2-t)^2\ge0$ and $\sum F(\lambda_i)=t^2M_4-2tM_6+M_8$. On $|x|\ge\sqrt t$, $F$ is increasing in $|x|$.
+An index with $|\lambda_i|\ge v$ would give $\sum F(\lambda_i)\ge F(v)>\mathcal B$.
+\end{proof}
+
+\begin{lemma}[Capped masses]\label{lem:capped}
+If $0\le\tau_i\le h$ and $\sum\tau_i\le m$, then for $\rho\ge1$, $\sum\tau_i^\rho\le\cC(m,h,\rho):=qh^\rho+(m-qh)^\rho$ for
+every integer $q$ with $0\le q\le m/h$.
+\end{lemma}
+\begin{proof}
+For finite families at fixed total mass $M\le m$, moving mass from the smaller to the larger of two coordinates in
+$(0,h)$ does not decrease $\sum\tau_i^\rho$ (by convexity), and iterating leaves at most one coordinate strictly between
+$0$ and $h$, giving $\lfloor M/h\rfloor h^\rho+(M-\lfloor M/h\rfloor h)^\rho$. This is nondecreasing in $M$, hence at most its
+value at $m$. Replacing $\lfloor m/h\rfloor$ by any smaller integer $q$ only increases the bound, by the superadditivity $(x+h)^\rho\ge x^\rho+h^\rho$ for $x,h\ge0$.
+Countable families follow by monotone limits.
+\end{proof}
+
+\begin{proposition}[Seed]\label{prop:seed}
+Fix $a$, $b_0>0$, an even $k\ge8$ and $\rho\ge1$, and suppose:
+\begin{enumerate}
+\item[(a)] for $\mathsf X\in\{I,O,N\}$, every entry of the corresponding list of Lemma~\ref{lem:sectors} at $b_0$ has
+modulus $<v_{\mathsf X}$, and $\mathsf X_8(b_0)\le m_{\mathsf X}$;
+\item[(b)] with $\cC_{\mathsf X}(n)=\cC(m_{\mathsf X},v_{\mathsf X}^8,n/8)$ (for any admissible $q$), set
+$m=\cC_I(k)+2\cC_O(k)+3\cC_N(k)$, $p=\cC_I(k)+2\cC_O(k)$, $q_*=\cC_I(4k)+2\cC_O(4k)+3\cC_N(4k)$, and let
+$D\ge m^\rho$, $E\ge p^\rho$, $\tau\ge(D+11E)/12$, $\tau_0\ge(D+3E)/4$ with $\tau\le\tau_0<D$;
+\item[(c)] $E_0(4k)<-4ka$ (trial state);
+\item[(d)] $2D^{-1/3}>D$, and a finite sequence $0<\theta_1\le\theta_2\le\dots\le\theta_M\le\tau$ with $\theta_1\le D^{-1/3}$ satisfies
+$R(\theta_i)<1$ and $\theta_{i+1}\le(1-R(\theta_i)^2)^{1/4}$, where
+\begin{multline}\label{eq:R}
+R(\theta)=\max_{(x,y)\in\mathcal V_\theta}\Bigl(x^2+\frac{y^2}2+\frac{(D-\theta-x-y)^2}3\Bigr),\\
+\mathcal V_\theta=\{(0,0),(\tau-\theta,0),(\tau-\theta,\tau_0-\tau),(0,\tau_0-\theta)\}.
+\end{multline}
+\end{enumerate}
+Then, with $b=\rho b_0$,
+\[
+S(2k,b)\ge\bigl(1+R(\theta_M)/\theta_M^2\bigr)^{-2},\qquad T(4k,b)\ge\bigl(1+(q_*-1)^\rho\bigr)^{-2}.
+\]
+\end{proposition}
+
+\begin{proof}
+\emph{Moment bounds at $b_0$.} For even $n\ge8$, the $\mathsf X$-portion $\sum|x_i|^n$ equals $\sum(x_i^8)^{n/8}$ with
+$0\le x_i^8\le v_{\mathsf X}^8$ and $\sum x_i^8\le m_{\mathsf X}$, so it is at most $\cC_{\mathsf X}(n)$ by
+Lemma~\ref{lem:capped}. By~\eqref{eq:sector-traces} and $N_n\ge0$, $O_n\ge0$ for even $n$, we get
+$Z_k(b_0)\le m$, $Z_k(b_0,P)\le p$, $Z_k(b_0,C)\le I_k\le p$, and $Z_{4k}(b_0)\le q_*$.
+
+\emph{Raising the inverse temperature.} $Z_k(\rho b_0,g)=\sum_ie^{-\rho b_0(\varepsilon_i(g)+ka)}\le Z_k(b_0,g)^\rho$ for
+the (real) eigenvalues $\varepsilon_i(g)$ of the self-adjoint $H_k(g)$. Hence $Z_k(b)\le D$ and
+$Z_k(b,P),Z_k(b,C)\le E$ at $b=\rho b_0$. By~\eqref{eq:sector-inversion}, the $I$-portion of the $k$-th spatial moment is at most
+$(D+11E)/12\le\tau$ and the $I+2O$ portion at most $(D+3E)/4\le\tau_0$ (all coefficients there are nonnegative).
+
+\emph{Dominant weight.} Let $w_i=|\lambda_i(X_b)|^k$, so $\sum w_i\le D$ and, by (c), $\sum w_i^4=Z_{4k}(b)\ge
+e^{-b(E_0(4k)+4ka)}>1$. Then $1<\sum w_i^4\le(\max w)^3D$, so $\max w>D^{-1/3}\ge\theta_1$. As $2D^{-1/3}>D$, the maximal
+weight occurs exactly once in the full list. Since entries of $o$ occur twice and those of $\nu$ three times, it
+belongs to $\iota$. Call it $w_0$.
+
+\emph{Refinement.} Suppose $w_0\ge\theta$ with $\theta\le\tau$. Let $x$ be the remaining $\iota$-mass, $y$ the
+total mass of the two copies of $o$, and $z'$ that of the three copies of $\nu$. Then $0\le x\le\tau-\theta$,
+$y\ge0$, $x+y\le\tau_0-\theta$, and $0\le z'\le D-\theta-x-y$ (the right side is $\ge D-\tau_0>0$). The squared
+weights other than $w_0$ sum to at most $x^2+y^2/2+z'^2/3$, a convex function of $(x,y)$ on the polygon with
+vertices $\mathcal V_\theta$, so they sum to at most $R(\theta)$. Their fourth powers sum to at most $R(\theta)^2$, so
+$w_0^4>1-R(\theta)^2$. Starting from $\theta_1$, induction gives $w_0\ge\theta_M$.
+
+\emph{Purities.} $S(2k,b)=\sum w_i^4/(\sum w_i^2)^2\ge w_0^4/(w_0^2+R(\theta_M))^2\ge(1+R(\theta_M)/\theta_M^2)^{-2}$.
+For $T$, let $\zeta_i=e^{-b_0(\varepsilon_i+4ka)}$ be the physical Boltzmann factors at length $4k$ and inverse
+temperature $b_0$. Then $\zeta_0>1$ by (c), and $\sum\zeta_i\le q_*$. At $b=\rho b_0$ the weights are $\zeta_i^\rho$, and
+$\sum_{i\ne0}\zeta_i^\rho\le(q_*-\zeta_0)^\rho\le(q_*-1)^\rho\le(q_*-1)^\rho\zeta_0^\rho$. Hence
+$T(4k,b)=\sum\zeta_i^{2\rho}/(\sum\zeta_i^\rho)^2\ge(1+(q_*-1)^\rho)^{-2}$.
+\end{proof}
+
+\section{Certified computations}\label{sec:computations}
+
+\subsection{Eigenvalue enclosures}
+\begin{lemma}[Weyl--Ostrowski enclosure]\label{lem:enclosure}
+Let $H$ be a Hermitian $d\times d$ matrix, $X$ any $d\times d$ matrix, $\tilde\lambda_1\le\dots\le\tilde\lambda_d$ real,
+$E=X^*HX-\mathrm{diag}(\tilde\lambda)$ and $F=X^*X-1$. If $\|F\|_F\le\eta<1$ and $\|E\|_F\le e$, then for each $i$,
+$\lambda_i(H)\in[\min\mathcal E_i,\max\mathcal E_i]$, where
+$\mathcal E_i=\{(\tilde\lambda_i+\sigma_1e)/(1+\sigma_2\eta):\sigma_1,\sigma_2\in\{\pm1\}\}$ (all four endpoints are needed
+when $\tilde\lambda_i$ is negative or close to $0$).
+\end{lemma}
+\begin{proof}
+$X$ is invertible since $\|F\|<1$. By Weyl's inequality $|\lambda_i(X^*HX)-\tilde\lambda_i|\le\|E\|\le e$. By Ostrowski's
+theorem $\lambda_i(X^*HX)=\kappa_i\lambda_i(H)$ with $\kappa_i\in[\lambda_1(X^*X),\lambda_d(X^*X)]\subset[1-\eta,1+\eta]$. Thus
+$\lambda_i(H)=u/\kappa$ with $u\in[\tilde\lambda_i-e,\tilde\lambda_i+e]$ and $\kappa\in[1-\eta,1+\eta]\subset(0,\infty)$. The map
+$(u,\kappa)\mapsto u/\kappa$ is monotone in each variable on this rectangle, so its range is $[\min\mathcal E_i,\max\mathcal E_i]$.
+\end{proof}
+
+\paragraph{Block decomposition.} Let $\theta\in\{0,\pi,2\pi/3\}$ be the seam phase. The diagonal unitary
+$\exp\bigl(-i\tfrac{\theta}{n}\sum_jj(S^z_{1,j}+S^z_{2,j})\bigr)$ maps $H_n(R_z(\theta))$ to the Hamiltonian $H^{\rm u}_n(\theta)$
+in which every leg hopping $S^+_{a,j}S^-_{a,j+1}$ carries the phase $e^{i\theta/n}$ (each bulk bond acquires
+$e^{i\theta/n}$, and the seam $e^{i\theta}e^{-i\theta(n-1)/n}=e^{i\theta/n}$), while the rung terms are unchanged. $H^{\rm u}_n$
+commutes with total $S^z$ and with the rung translation $\mathsf T$. For a $\mathsf T$-orbit representative $r$ of
+period $p_r$ and momentum $\kappa=2\pi m/n$ with $mp_r\equiv0\pmod n$, the states
+$|r,\kappa\rangle=n^{-1}\sqrt{p_r}\sum_{j=0}^{n-1}e^{-i\kappa j}\mathsf T^j|r\rangle$ are orthonormal. An orbit of period
+$p_r\mid n$ has $p_r$ distinct states and there are exactly $p_r$ residues $m$ with $mp_r\equiv0\pmod n$, so these
+states form an orthonormal basis and the change of basis is unitary. A direct computation
+gives the block matrix elements
+\[
+\langle r',\kappa|H^{\rm u}_n|r,\kappa\rangle=\sqrt{p_r/p_{r'}}\sum_{s}h_{sr}\,e^{i\kappa l_s},
+\]
+the sum over the basis states $s$ with $\langle s|H^{\rm u}_n|r\rangle=h_{sr}\neq0$ and $s=\mathsf T^{l_s}r'$. The blocks over all
+$(S^z,m)$ exhaust the space. The spin flip maps the sector $S^z$ to $-S^z$ and $H^{\rm u}_n(\theta)$ to its complex
+conjugate in the real $S^z$ basis, so the sectors $\pm S^z$ have identical spectra, and we compute only $S^z\ge0$.
+
+\paragraph{Ball arithmetic.} For each block we build the matrix as complex balls containing the exact entries
+(exact quarters on the diagonal, Arb enclosures of $\tfrac12\sqrt{p_r/p_{r'}}e^{i\phi}$ for rational multiples
+$\phi$ of $\pi$), compute floating-point approximate eigenpairs $(\tilde\lambda,X)$, and evaluate $X^*HX$ and $X^*X$ in
+128-bit complex ball arithmetic~\cite{Arb}. The Frobenius norms of $E$ and $F$ are bounded above by summing upper bounds
+of the squared moduli. Lemma~\ref{lem:enclosure} then gives an interval for every eigenvalue, rounded outward to double
+precision. The largest block has dimension $1620$, and the largest $\eta$ is $1.6\times10^{-13}$.
+
+\begin{proposition}[Twisted spectra]\label{prop:spectra}
+For $n\in\{4,6,8\}$ and $g\in\{1,P_z,R_z(2\pi/3)\}$ the computation above encloses every eigenvalue of $H_n(g)$
+(with multiplicity) in an interval of width at most $4.7\times10^{-12}$. With $a=115607/100000$ and $b_0=11$, the
+resulting enclosures of $Z_n(b_0,g)$ (Arb balls) are, to nine decimals (all radii below $10^{-9}$):
+\[
+\begin{array}{c|ccc}
+n&g=1&g=P_z&g=R_z(2\pi/3)\\\hline
+4&8.621556136&0.397948416&1.017052845\\
+6&2.335272308&0.721572267&1.002273260\\
+8&1.474142014&0.875509780&1.005841596
+\end{array}
+\]
+\end{proposition}
+
+\subsection{The trial state}
+Let $A,B\in\R^{32\times4\times32}$ be the tensors in the supplementary file \texttt{mps\_chi32.npz} (obtained by
+imaginary-time evolution with iTEBD, a method that does not enter the proof). For even $L=2m$ define
+$\psi_L=\sum_{\sigma}\Tr(A^{\sigma_1}B^{\sigma_2}\cdots A^{\sigma_{L-1}}B^{\sigma_L})|\sigma_1\cdots\sigma_L\rangle$ in the
+product basis $|{\uparrow\uparrow}\rangle,|{\uparrow\downarrow}\rangle,|{\downarrow\uparrow}\rangle,|{\downarrow\downarrow}\rangle$ of each rung.
+Put $\mathbb E=\sum_{s,t}(A^sB^t)\otimes(A^sB^t)$ and $\mathbb E'=\sum_{s,t}(B^sA^t)\otimes(B^sA^t)$. By cyclicity of the
+trace, $\psi_L$ is also the matrix-product state of the shifted cell $(B,A)$, and
+$\langle\psi_L|\psi_L\rangle=\Tr\mathbb E^m=\Tr\mathbb E'^m$. Write $H_L=\sum_{\rm bonds}h^{(2)}$, where each
+$h^{(2)}$ couples two neighbouring rungs and consists of both leg bonds plus half of the rung term of each of the two
+rungs. Of these bonds, $m$ lie inside cells $(A,B)$ and $m$ inside shifted cells $(B,A)$. With
+$\mathbb E_h=\sum_{s,t,u,v}\langle uv|h^{(2)}|st\rangle\,(A^uB^v)\otimes(A^sB^t)$ (complex conjugation is not needed, as
+$A,B,h^{(2)}$ are real) and $\mathbb E'_h$ defined likewise from $(B,A)$,
+\begin{equation}\label{eq:trial-energy}
+\frac{\langle\psi_L|H_L|\psi_L\rangle}{\langle\psi_L|\psi_L\rangle}
+=m\,\frac{\Tr(\mathbb E_h\mathbb E^{m-1})}{\Tr\mathbb E^m}+m\,\frac{\Tr(\mathbb E'_h\mathbb E'^{m-1})}{\Tr\mathbb E'^m}.
+\end{equation}
+Before the evaluation $A$ and $B$ are multiplied by the same power of two, which is exact in binary and leaves
+\eqref{eq:trial-energy} unchanged.
+
+\begin{proposition}[Trial energy]\label{prop:trial}
+Evaluated rigorously by~\eqref{eq:trial-energy} in 128-bit ball arithmetic,
+\[
+\frac{\langle\psi_{64}|H_{64}|\psi_{64}\rangle}{\langle\psi_{64}|\psi_{64}\rangle}\le-1.1560852342467\times64,
+\]
+and both norm balls $\Tr\mathbb E^{32}$ and $\Tr\mathbb E'^{32}$ are strictly positive. Hence $E_0(64)<-64a$ for
+$a=115607/100000$, with margin $1.5\times10^{-5}$ per rung.
+\end{proposition}
+\begin{proof}
+Variational principle. The tensor entries are IEEE-754 double-precision numbers, hence exact dyadic rationals. They
+are converted to balls exactly, and all further arithmetic is rigorous. The energy per rung lies in an Arb ball of radius $3.4\cdot10^{-35}$ about
+$-1.1560852342467444\ldots$, hence in $[-1.1560852342467445,-1.1560852342467443]$ (Julia/Nemo). An independent Python/Arb evaluation of the same formula
+agrees (Section~\ref{sec:provenance}). The formula was checked against explicit $4^L$-dimensional vectors for small $L$.
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+Take $a=115607/100000$, $b_0=11$, $k=16$ and $\rho=9/5$, so that $n_0=2k=32$ and $\beta=\rho b_0=99/5$.
+
+\paragraph{Trace table.} By Proposition~\ref{prop:spectra}, the nine shifted traces $Z_n(b_0,g)=e^{-b_0an}\Tr e^{-b_0H_n(g)}$
+($n=4,6,8$; $g=1,P_z,C$) are enclosed in intervals of width below $10^{-13}$. We use the slightly coarser table of the
+supplementary certificate and of the Lean theorem. It consists of the enclosures of the second implementation
+(Section~\ref{sec:provenance}), of width below $1.1\cdot10^{-7}$, rounded outward to $12$ decimals, and the enclosures of
+both implementations lie inside it. By~\eqref{eq:sector-inversion} (with $P=P_z$ and
+Lemma~\ref{lem:conj} for $C$), the sector moments at $b_0=11$ obey
+\[
+\begin{array}{c|ccc}
+n&I_n&O_n&N_n\\\hline
+4&1.49598534552\ldots&0.47893250018\ldots&2.0559019299\ldots\\
+6&1.0431812653\ldots&0.0409080056\ldots&0.403425010\ldots\\
+8&1.012283629\ldots&0.006442051\ldots&0.149658045\ldots
+\end{array}
+\]
+(lower ends, with the upper ends larger by at most $9.5\cdot10^{-8}$, $6.0\cdot10^{-8}$ and $2.7\cdot10^{-8}$ in the three
+columns).
+
+\paragraph{Filters.} Lemma~\ref{lem:filter}, with $\mathcal B$ the upper bound for $t^2M_4-2tM_6+M_8$ from the table,
+applies with
+\[
+(t,v)=\Bigl(\tfrac7{100},\tfrac{100121}{100000}\Bigr)\ \text{for }I,\qquad
+\Bigl(\tfrac1{20},\tfrac{10399}{20000}\Bigr)\ \text{for }O,\qquad
+\Bigl(\tfrac{11}{100},\tfrac{38697}{50000}\Bigr)\ \text{for }N,
+\]
+with margins $F(v)-\mathcal B>5.6\cdot10^{-5}$, $2.0\cdot10^{-8}$, $5.1\cdot10^{-6}$ (exact rational arithmetic). Take
+the masses $m_I=1.012283724598$, $m_O=0.006442110529$, $m_N=0.149658072039$, upper bounds for the moments at $n=8$.
+
+\paragraph{Seed.} Proposition~\ref{prop:seed} applies, the trial hypothesis (c) being Proposition~\ref{prop:trial}
+($4k=64$). Every hypothesis is an inequality between rationals, checked exactly:
+\begin{enumerate}
+\item[(a)] Filters as above. The caps are $v_{\mathsf X}^8\approx1.0097211$, $0.0053419$, $0.12872365$, and
+$m_{\mathsf X}/v_{\mathsf X}^8\approx1.0025$, $1.2060$, $1.1626$, so the integer of Lemma~\ref{lem:capped} is $q=1$ in all
+three sectors (for both $n=k$ and $n=4k$, where the exponents $n/8=2$ and $8$ are integers).
+\item[(b)] The capped-mass bounds are $m\approx1.0706268$, $p\approx1.0196027$, $q_*\approx1.0804670$, and the rationals
+\[
+D=1.13070321,\quad E=1.03556126,\quad\tau=1.04348976,\quad\tau_0=1.05934675
+\]
+satisfy $m^{9}<D^{5}$, $p^{9}<E^{5}$ (so $D>m^\rho$, $E>p^\rho$), $\tau\ge(D+11E)/12$, $\tau_0\ge(D+3E)/4$ and
+$\tau\le\tau_0<D$.
+\item[(c)] Proposition~\ref{prop:trial}.
+\item[(d)] $\theta_1=0.9598804$ satisfies $D\theta_1^3<1$ (so $\theta_1<D^{-1/3}$) and $D\le2\theta_1$ (so
+$2D^{-1/3}>D$). The sequence
+\[
+\theta_1=0.9598804,\quad\theta_2=0.99997634,\quad\theta_3=0.99999188,\quad\theta_4=0.99999189
+\]
+satisfies $\theta_{i+1}^4+R(\theta_i)^2<1$ (with $R(\theta_i)\approx0.009727$, $0.005697$, $0.005695$) and
+$\theta_4<\tau$.
+\end{enumerate}
+Hence, with $R(\theta_4)\approx0.0056951$ and $(q_*-1)^\rho<0.01071797$ (the bounds below are evaluated in exact rationals from rounded-up stored values of $D,E,\tau,\tau_0$ and $(q_*-1)^\rho$, then rounded up to eight significant digits, so they exceed a direct floating-point evaluation by up to $5\cdot10^{-6}$),
+\[
+S(32,\tfrac{99}5)\ge1-0.01129392,\qquad T(64,\tfrac{99}5)\ge1-0.02109618 .
+\]
+
+\paragraph{Chain.} Take $s_0=0.01129392$, $t_0=0.02109618$, $J=14$, and $s_j,t_j$ for $1\le j\le14$ obtained by
+rounding $f(z(\cdot,\cdot))$ upward to eight significant digits (listed in Appendix~\ref{app:chain}, e.g.\
+$s_1=1.0135048\times10^{-3}$, $t_1=9.9568684\times10^{-4}$, $s_2=4.5868085\times10^{-6}$, $t_2=1.9978962\times10^{-6}$,
+and $s_{14},t_{14}\le\varepsilon=1.4296396\times10^{-20225}$), and $r=17.15473$. All conditions of
+Theorem~\ref{thm:chain} were verified in exact rational arithmetic, and again by the Lean kernel. Therefore, for
+every even $L\ge32$, the ground state is unique and $\gamma_L>\log(17.15473)/(99/5)=0.143549\ldots$\qed
+
+\paragraph{Other seeds.} The interval version of the chain in~\cite{Lu26} (48 doubling steps) gives
+$\gamma_L>0.143552$ from the same defects. A second seed, with $k=18$, $\rho=2$ and the trial state on $72$ rungs
+(the version of this paper's first draft, certified by a separate Python/Arb implementation), gives
+$\gamma_L>\log(23.17497)/22>0.1428$ for even $L\ge36$.
+
+\section{Discussion}\label{sec:discussion}
+
+The bound is about $28\%$ of the numerical gap $0.502(5)$~\cite{GBW96}. The losses come from the capped-mass step (only three moments per sector)
+and from the trial-state margin. Ten-rung moments would sharpen the filters. Rings with $4\le L<32$ are not covered.
+They could be treated by direct verified diagonalization for small $L$ together with a second seed. The transfer
+construction of Section~\ref{sec:transfer} holds for every real $J_\perp$, so the same method applies along the whole
+line of rung couplings, provided the initialization succeeds. The deduction of Theorem~\ref{thm:main} from the finite inputs is formally verified in
+Lean~4 (Section~\ref{sec:provenance}). Formalizing the finite inputs themselves, by checking the trace table and the
+trial energy inside the Lean kernel, is the remaining step towards a fully formal proof. A uniform gap with a unique ground state has
+standard consequences such as exponential clustering~\cite{HK06} and, in one dimension, an area law~\cite{Hastings07},
+hence accurate matrix-product approximations of the ground state, and provably polynomial-time classical algorithms
+that find such approximations~\cite{LVV15,ALVV17} (both the area law and the algorithms are stated there for open chains).
+We do not pursue these consequences here.
+
+\section{Provenance and reproducibility}\label{sec:provenance}
+This work began from a survey of OpenAI's October~2026 release of AI-generated mathematics~\cite{Xie26}, whose
+spin-one gap preprint~\cite{OAI268} contains the bootstrap and initialization strategy adapted here. The doubling chain is
+Lu's~\cite{Lu26}. All statements used from those works are re-proved in this paper (Sections~\ref{sec:transfer}--\ref{sec:seed}),
+so they are cited for credit only. The adaptation, code and text were produced with an AI assistant (Claude, Anthropic). Two
+independent AI audits were performed. The first covered the transfer and sector lemmas and the seed logic. The second covered the trial-energy
+evaluation and the enclosure code (re-derivation from scratch, an independent Hamiltonian, explicit-vector checks, and
+40-digit verification at four rungs). Their reports are available on request. No human specialist review has yet taken place. The repository \url{https://github.com/timkmecl/ladder-gap} contains
+all code and certificates, in two independent implementations.
+
+\paragraph{First implementation (Python, Arb).} \texttt{arb\_enclose.py} (Proposition~\ref{prop:spectra}),
+\texttt{trial\_energy.py} (Proposition~\ref{prop:trial}), \texttt{seed\_exact.py} and \texttt{lean\_chain.py} (the seed and chain
+at $(36,22)$ of the first draft), \texttt{algebra\_check.py} (Lemma~\ref{lem:rung}). Its nine trace
+enclosures (widths below $10^{-13}$) lie strictly inside the table of Section~\ref{sec:proof}, and its trial energy
+at $L=64$ agrees with Proposition~\ref{prop:trial}.
+
+\paragraph{Second implementation (Julia, in CertifiedGaps).} The model directory
+\texttt{code/\allowbreak models/\allowbreak heisenberg\_ladder\_isotropic} of the CertifiedGaps repository~\cite{Lu26} (base commit
+\texttt{52ddcdc}) recomputes all inputs with separate code. The three untwisted spectra come from that repository's own ladder
+model and verified-spectrum pipeline. The six twisted spectra come from a new uniform-gauge block builder (validated against
+the repository's pipeline at zero twist, where all $4^n$ eigenvalues agree to $4\cdot10^{-14}$) and the repository's
+enclosure routine. The trial energy comes from an independent Arb evaluation, checked against explicit vectors at $L=4$ and $6$. The implementation produces the table of Section~\ref{sec:proof}, checks every condition of
+the seed in exact rationals, and computes the gap with the repository's interval chain. Run
+\begin{verbatim}
+julia --project=code/julia \
+    code/models/heisenberg_ladder_isotropic/check.jl --full
+\end{verbatim}
+(about $5$ minutes). The run also checks that the Lean seed file contains exactly the certified data, and that the
+traces of the twisted Hamiltonians in their Lean form, built entry by entry at $n=4,6$, lie inside the table.
+
+\paragraph{Formal verification in Lean~4.} Five files of the repository, named
+\texttt{HeisenbergLadder}$X$\texttt{.lean} with $X$ one of \texttt{Magic}, \texttt{Sectors}, \texttt{Twisted},
+\texttt{Seed}, \texttt{Gap}, prove
+\begin{quote}
+\texttt{gap\_of\_inputs}: \emph{if} the nine shifted traces $e^{-11an}\Tr e^{-11H_n(R)}$ of the ladder whose closing
+bond is rotated by $R=1,R_z(\pi),R_z(2\pi/3)$ lie strictly inside the table ($n=4,6,8$), \emph{and} $H_{64}$ has an
+eigenvalue below $-64a$, \emph{then} for every even $L\ge32$ the ground state of $H_L$ is unique and
+$\gamma_L>\log(17.15473)/(99/5)$,
+\end{quote}
+with $H_L$ the repository's existing definition of the physical ladder (spin matrices $\tfrac12\boldsymbol\sigma$, all couplings
+$1$, periodic). The proof has no \texttt{sorry} and depends only on the axioms \texttt{propext}, \texttt{Classical.choice}
+and \texttt{Quot.sound} (Lean~4.36.0-rc1, Mathlib). The formal proof covers the magic basis, with the third vector of~\eqref{eq:magic} negated so that $R_C$ becomes a
+plain permutation matrix, and Lemma~\ref{lem:rung} (explicit $4\times4$ identities). It obtains the tetrahedral
+symmetry and the sector form of the three twisted traces from the repository's generic theorem by finite Trotter
+transfer matrices, so Section~\ref{sec:transfer} is not used. It identifies the $C$-twisted ladder with the cyclically
+relabeled ring by a real rotation of the rung triplet. It then proves the seed (Proposition~\ref{prop:seed} in the
+form of the repository's \texttt{LiftedSeed}, with the data above checked by \texttt{decide}) and the doubling chain
+(Theorem~\ref{thm:chain}, checked by the kernel). Lean's closing bond
+$\sum_{\alpha\beta}R_{\alpha\beta}S^\alpha_{a,n-1}S^\beta_{a,0}$ is $H_n(R^T)$ in the convention of
+Section~\ref{sec:model}. For the three twists used here it has the same trace as $H_n(R)$, since $1$ and
+$R_z(\pi)$ are symmetric and Lean proves the equality for $R=R_z(2\pi/3)$. The repository's leaderboard
+record \texttt{Leaderboard.Records.HeisenbergLadder.Jperp\_1} states the seeded form
+$(L_0,r,\beta,n_0,s,t)=(32,\,17.15473,\,99/5,\,32,\,0.01129392,\,0.02109618)$. Only the finite
+numerical content, the nine enclosures and the trial energy, remains outside Lean.
+
+\appendix
+\section{Rung matrices}\label{app:matrices}
+In the basis~\eqref{eq:magic}:
+\[
+A_x=\tfrac12\begin{pmatrix}0&0&1&0\\0&0&0&1\\-1&0&0&0\\0&-1&0&0\end{pmatrix},\
+A_y=\tfrac12\begin{pmatrix}0&0&0&1\\0&0&-1&0\\0&1&0&0\\-1&0&0&0\end{pmatrix},\
+A_z=\tfrac12\begin{pmatrix}0&1&0&0\\-1&0&0&0\\0&0&0&-1\\0&0&1&0\end{pmatrix},
+\]
+\[
+B_x=\tfrac12\begin{pmatrix}0&0&1&0\\0&0&0&-1\\-1&0&0&0\\0&1&0&0\end{pmatrix},\
+B_y=\tfrac12\begin{pmatrix}0&0&0&-1\\0&0&-1&0\\0&1&0&0\\1&0&0&0\end{pmatrix},\
+B_z=\tfrac12\begin{pmatrix}0&1&0&0\\-1&0&0&0\\0&0&0&1\\0&0&-1&0\end{pmatrix},
+\]
+$h_r=\mathrm{diag}(\tfrac14,\tfrac14,\tfrac14,-\tfrac34)$, and
+\[
+R_{P_z}=\mathrm{diag}(-1,-1,1,1),\quad R_{P_x}=\mathrm{diag}(-1,1,-1,1),\quad
+R_C=\begin{pmatrix}0&1&0&0\\0&0&-1&0\\-1&0&0&0\\0&0&0&1\end{pmatrix},
+\]
+which generate $\{R_g:g\in D_2\rtimes\langle C\rangle\}$, the tetrahedral subgroup ($12$ elements) used in
+Section~\ref{sec:sectors}. One checks~(F1)--(F3) for these generators directly from the matrices, hence for the whole
+subgroup. The script \texttt{algebra\_check.py} checks them for all $24$ elements of $\cG$.
+
+\section{Chain certificate}\label{app:chain}
+The full lists $(s_j,t_j)_{0\le j\le14}$, $r$ and $\varepsilon$ in Lean literal format are in the supplementary file
+\texttt{Leaderboard/\allowbreak Chains/\allowbreak HeisenbergLadder.lean} (\texttt{Jperp\_1}) and in
+\texttt{Models/\allowbreak HeisenbergLadderGap.lean} (\texttt{chain32}). They decay doubly exponentially:
+\[
+\begin{aligned}
+s_j&\approx1.1\cdot10^{-2},\,1.0\cdot10^{-3},\,4.6\cdot10^{-6},\,6.2\cdot10^{-11},\,8.8\cdot10^{-21},\,1.6\cdot10^{-40},\,5.0\cdot10^{-80},\ldots,\\
+t_j&\approx2.1\cdot10^{-2},\,1.0\cdot10^{-3},\,2.0\cdot10^{-6},\,8.0\cdot10^{-12},\,1.3\cdot10^{-22},\,3.2\cdot10^{-44},\,2.1\cdot10^{-87},\ldots,
+\end{aligned}
+\]
+with $\varepsilon\approx1.4\cdot10^{-20225}$. The chain and $r=17.15473$ (the largest seven-digit rate satisfying all
+conditions) were produced by the repository's generator \texttt{lean\_chains.jl}.
+
+\begin{thebibliography}{99}
+\bibitem{OAI268} OpenAI, \emph{The periodic spin-one Haldane gap}, preprint (September 2026), github.com/openai/math.
+\bibitem{Lu26} S.~Lu, \emph{Bridging Gaps with Tensor Networks: From the Haldane Gap and Beyond}, arXiv:2611.11049 (2026); CertifiedGaps repository, github.com/LionSR/CertifiedGaps.
+\bibitem{Xie26} Y.~Xie, \emph{What the Machine Invented: Mining New Mathematical Instruments from OpenAI's October 2026 Release of AI-Generated Mathematics}, arXiv:2610.17090 (2026).
+\bibitem{Arb} F.~Johansson, Arb: efficient arbitrary-precision midpoint-radius interval arithmetic, IEEE Trans.\ Comput.\ \textbf{66} (2017) 1281--1292.
+\bibitem{DRS92} E.~Dagotto, J.~Riera, D.~Scalapino, Superconductivity in ladders and coupled planes, Phys.\ Rev.\ B \textbf{45} (1992) 5744.
+\bibitem{BDRS93} T.~Barnes, E.~Dagotto, J.~Riera, E.~S.~Swanson, Excitation spectrum of Heisenberg spin ladders, Phys.\ Rev.\ B \textbf{47} (1993) 3196.
+\bibitem{WNS94} S.~R.~White, R.~M.~Noack, D.~J.~Scalapino, Resonating valence bond theory of coupled Heisenberg chains, Phys.\ Rev.\ Lett.\ \textbf{73} (1994) 886.
+\bibitem{GBW96} M.~Greven, R.~J.~Birgeneau, U.-J.~Wiese, Monte Carlo study of correlations in quantum spin ladders, Phys.\ Rev.\ Lett.\ \textbf{77} (1996) 1865--1868.
+\bibitem{HK06} M.~B.~Hastings, T.~Koma, Spectral gap and exponential decay of correlations, Commun.\ Math.\ Phys.\ \textbf{265} (2006) 781--804.
+\bibitem{Hastings07} M.~B.~Hastings, An area law for one-dimensional quantum systems, J.\ Stat.\ Mech.\ (2007) P08024.
+\bibitem{LVV15} Z.~Landau, U.~Vazirani, T.~Vidick, A polynomial time algorithm for the ground state of one-dimensional gapped local Hamiltonians, Nature Phys.\ \textbf{11} (2015) 566--569.
+\bibitem{ALVV17} I.~Arad, Z.~Landau, U.~Vazirani, T.~Vidick, Rigorous RG algorithms and area laws for low energy eigenstates in 1D, Commun.\ Math.\ Phys.\ \textbf{356} (2017) 65--105.
+\end{thebibliography}
+\end{document}

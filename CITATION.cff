@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "A uniform spectral gap for the isotropic two-leg spin-1/2 Heisenberg ladder"
+authors:
+  - family-names: Kmecl
+    given-names: Tim
+    email: tim.kmecl.tk@gmail.com
+version: 1.0.0
+date-released: 2026-12-05
+license: MIT
+repository-code: "https://github.com/timkmecl/ladder-gap"
+keywords:
+  - spectral gap
+  - Heisenberg ladder
+  - computer-assisted proof
+  - Lean 4
+  - ball arithmetic
+abstract: >-
+  For the periodic two-leg spin-1/2 Heisenberg ladder with equal leg and rung couplings,
+  every even ring of L >= 32 rungs has a unique ground state and spectral gap
+  > log(17.15473)/(99/5) > 0.1435. Computer-assisted proof: rigorous enclosures of twisted
+  partition functions on 4, 6 and 8 rungs and of one trial-state energy (two independent
+  implementations), and a Lean 4 formalization of the deduction from these finite inputs.
