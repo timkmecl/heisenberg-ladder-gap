@@ -1,4 +1,4 @@
-From 2271dfc2b6d21089ab5b39806072d31ea1ea945a Mon Sep 17 00:00:00 2001
+From 5c6b01253bc93251b5699b1660279f07739f0113 Mon Sep 17 00:00:00 2001
 From: Tim Kmecl <tim.kmecl.tk@gmail.com>
 Date: Sat, 5 Dec 2026 10:56:04 +0100
 Subject: [PATCH] =?UTF-8?q?Isotropic=20two-leg=20ladder=20(J=E2=8A=A5=20?=
@@ -27,7 +27,7 @@ Leaderboard.Records.HeisenbergLadder.Jperp_1 (Record.Seeded, r = 17.15473, beta 
 row ladder-Jperp-1 in records.yml, root README table, and the regenerated validator fixture.
 
 Paper: T. Kmecl, A uniform spectral gap for the isotropic two-leg spin-1/2 Heisenberg ladder (2026),
-https://github.com/timkmecl/ladder-gap
+https://github.com/timkmecl/heisenberg-ladder-gap
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01DVNBHque1ojNjGRF4p8pCF

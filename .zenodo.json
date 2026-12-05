@@ -6,7 +6,8 @@
   "language": "eng",
   "creators": [
     {
-      "name": "Kmecl, Tim"
+      "name": "Kmecl, Tim",
+      "orcid": "0009-0002-9283-3984"
     }
   ],
   "description": "<p>Paper, code and certificates for a computer-assisted proof that the periodic two-leg spin-1/2 Heisenberg ladder with equal leg and rung couplings has, for every even number of rungs L &ge; 32, a unique ground state and a spectral gap &gamma;<sub>L</sub> &gt; log(17.15473)/(99/5) &gt; 0.1435 (numerical value 0.502).</p><p>The proof has three layers: (1) the analysis in the paper (spatial transfer operator, three symmetry sectors, purity bootstrap with a rational doubling chain, moment-and-trial seed); (2) ten finite numbers &mdash; nine twisted partition functions on rings of 4, 6 and 8 rungs and one matrix-product trial-state energy on 64 rungs &mdash; each enclosed rigorously by two independent implementations (Python with Arb ball arithmetic, and Julia inside the CertifiedGaps repository); (3) a Lean 4 formalization (theorem <code>CertifiedGaps.HeisenbergLadder.Magic.gap_of_inputs</code>, no sorry, standard axioms only) deriving the gap from these ten numbers alone.</p><p>Contents: paper (LaTeX and PDF), Python implementation, data and certificates, and the contribution to LionSR/CertifiedGaps (patches, Lean and Julia files, local CI report).</p><p>The work was produced with an AI assistant (Claude, Anthropic) and has not yet been reviewed by a human specialist. It adapts the spin-one argument of OpenAI's preprint on the periodic spin-one Haldane gap and the doubling chain and Lean framework of S. Lu's CertifiedGaps; all statements used from them are re-proved in the paper.</p>",
@@ -25,7 +26,7 @@
   "access_right": "open",
   "related_identifiers": [
     {
-      "identifier": "https://github.com/timkmecl/ladder-gap",
+      "identifier": "https://github.com/timkmecl/heisenberg-ladder-gap",
       "relation": "isSupplementTo",
       "resource_type": "software"
     },

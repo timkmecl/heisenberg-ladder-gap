@@ -5,10 +5,11 @@ authors:
   - family-names: Kmecl
     given-names: Tim
     email: tim.kmecl.tk@gmail.com
+    orcid: "https://orcid.org/0009-0002-9283-3984"
 version: 1.0.0
 date-released: 2026-12-05
 license: MIT
-repository-code: "https://github.com/timkmecl/ladder-gap"
+repository-code: "https://github.com/timkmecl/heisenberg-ladder-gap"
 keywords:
   - spectral gap
   - Heisenberg ladder

@@ -329,7 +329,7 @@ Build CertifiedGaps with the patch applied, as in [README.md](README.md#formal-p
 ```
 git clone https://github.com/LionSR/CertifiedGaps && cd CertifiedGaps
 git checkout 52ddcdc
-git am /path/to/ladder-gap/certifiedgaps/patches/*.patch
+git am /path/to/heisenberg-ladder-gap/certifiedgaps/patches/*.patch
 lake exe cache get
 lake build CertifiedGaps.Models.HeisenbergLadderGap
 ```

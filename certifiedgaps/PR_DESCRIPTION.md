@@ -17,9 +17,9 @@ certified gap > 0.143552016 for every even ring length L ≥ 32 rungs, with a Le
   `HeisenbergLadder.Magic.gap_of_inputs` proves `GapGT (physicalSpectrum 1 L) (log 17.15473 / (99/5))`
   for even L ≥ 32 from the nine table entries and the trial eigenvalue alone. It uses only the
   standard axioms.
-- **Statement sheet:** [LEAN_STATEMENT.md](https://github.com/timkmecl/ladder-gap/blob/main/LEAN_STATEMENT.md) lists `gap_of_inputs` and every definition its statement uses, verbatim, marking which are existing library definitions and which are new in this PR.
+- **Statement sheet:** [LEAN_STATEMENT.md](https://github.com/timkmecl/heisenberg-ladder-gap/blob/main/LEAN_STATEMENT.md) lists `gap_of_inputs` and every definition its statement uses, verbatim, marking which are existing library definitions and which are new in this PR.
 - **Paper:** T. Kmecl, *A uniform spectral gap for the isotropic two-leg spin-½ Heisenberg ladder*
-  (2026), https://github.com/timkmecl/ladder-gap
+  (2026), https://github.com/timkmecl/heisenberg-ladder-gap
 
 ## Checklist for a new or improved record
 
