@@ -7,6 +7,7 @@ authors:
     email: tim.kmecl.tk@gmail.com
     orcid: "https://orcid.org/0009-0002-9283-3984"
 version: 1.0.0
+doi: 10.5281/zenodo.24870932
 date-released: 2026-12-05
 license: MIT
 repository-code: "https://github.com/timkmecl/heisenberg-ladder-gap"

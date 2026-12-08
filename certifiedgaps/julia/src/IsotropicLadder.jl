@@ -9,8 +9,10 @@ initialization, in the form of the Lean `LiftedSeed`):
 1. Rigorous spectra of H_n(R) for n ∈ {4, 6, 8} and closing-bond rotations R ∈ {1, R_z(π),
    R_z(2π/3)} at b₀ = 11: R = 1 by the core pipeline (`verified_ring_spectrum` of
    `HeisenbergLadder.ladder_model(1)`); the twists by `TwistedLadder` (uniform-gauge blocks,
-   entries in interval arithmetic) and the core `verified_eigen`. Their shifted traces, rounded
-   outward to 12 decimals, are the trace table of the Lean hypothesis `LadderTable`.
+   entries in interval arithmetic) and the core `verified_eigen`. Their shifted traces, widened
+   by 5·10⁻⁹ and rounded outward to 9 decimals, are the trace table of the Lean hypothesis
+   `LadderTable`. The margin leaves room for a later, independent enclosure (for instance an
+   integer computation in Lean) to land inside the same table.
 2. The trial bound E₀(64) < −64a from a χ = 32 MPS (`TrialEnergy`, Arb ball arithmetic): the Lean
    hypothesis on `physicalSpectrum 1 64`.
 3. The `LiftedSeed` data (`LiftedSeedData`: every condition of the Lean `LiftedSeed.Valid` in exact
@@ -55,7 +57,8 @@ const K = QM * RM                               # n₀ = 2k = 32, trial ring 4k 
 const BETA = Q(LL, JL) * B0                     # 99/5
 const FILTERS = Dict(1 => (2, Q[-7//100, 0, 1], Q(100121, 100000)),   # x⁴ (x² - t)², cap v
     2 => (2, Q[-1//20, 0, 1], Q(10399, 20000)), 3 => (2, Q[-11//100, 0, 1], Q(38697, 50000)))
-const TABLE_DIGITS = 12
+const TABLE_DIGITS = 9
+const TABLE_MARGIN = Q(5, 10^9)                 # widening before rounding
 const TWISTS = Dict("P" => Q(1), "C" => Q(2, 3))   # θ/π: R_z(π), R_z(2π/3)
 const GIDX = Dict("1" => 1, "P" => 2, "C" => 3)
 
@@ -107,9 +110,12 @@ function check_moments(sp, n)
     return abs(s1) <= e1 && abs(s2 - Q(9n * 4^n, 16)) <= e2
 end
 
-"The trace table: the enclosures rounded outward to `TABLE_DIGITS` decimals (exact)."
-table_from(Z) = Dict((n, GIDX[g]) => (LiftedSeedData.rdown(Q(inf(z)), TABLE_DIGITS),
-    LiftedSeedData.rup(Q(sup(z)), TABLE_DIGITS)) for ((n, g), z) in Z)
+"""
+The trace table: the enclosures widened by `TABLE_MARGIN` and rounded outward to `TABLE_DIGITS`
+decimals (exact).
+"""
+table_from(Z) = Dict((n, GIDX[g]) => (LiftedSeedData.rdown(Q(inf(z)) - TABLE_MARGIN, TABLE_DIGITS),
+    LiftedSeedData.rup(Q(sup(z)) + TABLE_MARGIN, TABLE_DIGITS)) for ((n, g), z) in Z)
 
 "Trial energy per rung at L = 4k (Arb ball), the two norm balls, and an exact upper bound."
 function trial_bound()

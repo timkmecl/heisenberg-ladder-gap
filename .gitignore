@@ -5,3 +5,7 @@ __pycache__/
 *.out
 *.toc
 .DS_Store
+
+# Private material (handoff, audits, drafts, PR files); kept out of the public repository
+private/
+.lake/

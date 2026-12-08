@@ -1,0 +1,6 @@
+name = "packed_eval"
+defaultTargets = ["PackedEval"]
+
+[[lean_lib]]
+name = "PackedEval"
+precompileModules = true

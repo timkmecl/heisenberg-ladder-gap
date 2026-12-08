@@ -1,7 +1,7 @@
 # What the Lean proof says: verbatim, for checking
 
 Everything below is copied from the Lean files of CertifiedGaps with the patch in [`certifiedgaps/patches/`](certifiedgaps/patches/) applied.
-- **Lu (existing library)** means the definition was already in Lu's repository before our work and is used by his other records. If you trust Lu's library, you can skip reading these.
+- **Lu (existing library)** means the definition was already in Lu's repository before our work and is used by his other records. If you trust Lu's library, you can skip reading these; if you do not, Section 6 lists lemmas that check his ladder definition against hand-checkable facts.
 - **NEW (this PR)** means we added it. These are what you must read yourself.
 
 You do **not** need to read any proofs (the text after `:= by`). The Lean kernel checks them. What you check is that the *statements* and the *definitions they use* mean what you think.
@@ -265,9 +265,9 @@ noncomputable def ladderTraces : Fin 3 → ℕ → ℝ → ℝ :=
 ```lean
 /-- Lower ends of the table: rows `n = 4, 6, 8`, columns the twists `1, P, C`. -/
 def tableLoRows : List (List ℚ) :=
-  [[8621556135595e-12, 397948416009e-12, 1017052845332e-12],
-   [2335272307598e-12, 721572267055e-12, 1002273259288e-12],
-   [1474142006175e-12, 875509733307e-12, 1005841543387e-12]]
+  [[862155613e-8, 397948411e-9, 101705284e-8],
+   [2335272302e-9, 721572262e-9, 1002273254e-9],
+   [1474142001e-9, 875509728e-9, 1005841538e-9]]
 ```
 
 ### tableHiRows
@@ -276,9 +276,9 @@ def tableLoRows : List (List ℚ) :=
 ```lean
 /-- Upper ends of the table. -/
 def tableHiRows : List (List ℚ) :=
-  [[8621556135652e-12, 397948416018e-12, 1017052845352e-12],
-   [2335272307929e-12, 721572267742e-12, 1002273260236e-12],
-   [1474142021462e-12, 875509826141e-12, 1005841649411e-12]]
+  [[8621556141e-9, 397948422e-9, 1017052851e-9],
+   [2335272313e-9, 721572273e-9, 1002273266e-9],
+   [1474142027e-9, 875509832e-9, 1005841655e-9]]
 ```
 
 ### tableAt
@@ -316,7 +316,7 @@ What `LadderTable` says, unpacked:
 
   `lo(n,R) < exp(−11 · 1.15607 · n) · Re Tr exp(−11 · physicalTwisted 1 R n) < hi(n,R)`
 
-  where `lo` and `hi` are the 12-digit numbers in `tableLoRows` and `tableHiRows`.
+  where `lo` and `hi` are the 9-digit numbers in `tableLoRows` and `tableHiRows`.
 - **Reading the table.** The rows are n = 4, 6, 8. The columns are R = 1, P, C.
 - **R = 1.** `physicalTwisted 1 1 n` is just Lu's ladder on n rungs. `legRotExchange 1` is the ordinary leg exchange, the same terms as in `physicalHamiltonian`.
 - **What to check.** Does `physicalTwisted` really put the rotation R on exactly one bond, the closing bond from rung n−1 to rung 0? `twistedRingHamiltonian` swaps in `Bc` only when `j.val + 1 = L`.
@@ -350,7 +350,192 @@ Run `lake env lean Check.lean`. The axioms line must list only `propext`, `Class
 | 3 table entries with R = 1 (n = 4, 6, 8) | Lu's ladder model + Lu's `verified_ring_spectrum` | **Yes** |
 | 6 table entries with R = P, C | **our** `TwistedLadder.jl` (gauge change + symmetry blocks) + Lu's `verified_eigen` | **No**: our block builder and the gauge change. Cross-checked: n = 4, 6 against Lean's matrix built directly; exact moment identities; an independent Python implementation |
 | summing and rounding into the table | **our** `IsotropicLadder.jl` (~60 lines) | **No** (also reproduced by Python) |
-| `htrial` (64-rung eigenvalue) | **our** `TrialEnergy.jl` (Arb) + the textbook fact "an eigenvalue ≤ any Rayleigh quotient" | **No**: cross-checked against the literal vector at L = 4, 6; independent Python implementation |
+| `htrial` (64-rung eigenvalue) | for `gap_of_inputs`: **our** `TrialEnergy.jl` (Arb) + the variational principle. For `gap_of_table_and_trial` (Section 7): nothing but one explicit integer inequality, which `python/check_trial_int.py` checks exactly | For `gap_of_table_and_trial`: **nothing to trust** beyond that integer check |
+
+---
+
+## 6. Sanity lemmas on the definition (NEW, optional reading)
+
+If you do not want to trust that `physicalHamiltonian` (Section 2) is the ladder you think it is, these lemmas in
+`Models/HeisenbergLadderSanity.lean` check it against facts you can verify by hand. They are proved about the
+definition itself, by the same kernel, with only the standard axioms. Rung states are `(spin on leg 0, spin on leg 1)`,
+`0 = ↑`, `1 = ↓`.
+
+- `spinExchange_apply` and the eigenvector lemmas: the rung matrix `∑ k, spinHalf k ⊗ₖ spinHalf k` is the textbook
+  `S · S`, with eigenvalue `-3/4` on the singlet and `1/4` on the three triplet states (`↑↑`, `↑↓ + ↓↑`, `↓↓`).
+- `legBond_apply`: the leg bond couples the leg-0 spins of neighbouring rungs and the leg-1 spins of neighbouring
+  rungs, and nothing across legs.
+- `physicalHamiltonian_diag`: every diagonal entry is the classical energy, with the right neighbours
+  (`finRotate L j = j + 1 mod L`), signs and rung strength `Jperp`.
+- `physicalHamiltonian_allUp`: the all-up state is an eigenvector with energy `(2 + Jperp) L / 4`.
+
+A wrong sign, a missing bond, a cross-leg coupling or a wrong rung strength would make one of these false.
+
+```lean
+/-- `sᶻ` of one spin: `½` for `↑ = 0`, `-½` for `↓ = 1`. -/
+noncomputable def sz (s : Fin 2) : ℂ := if s = 0 then 1 / 2 else -1 / 2
+
+/-- `S · S` of two spins ½, as the matrix in the ladder's definition. -/
+noncomputable def spinExchange : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ :=
+  ∑ k, spinHalf k ⊗ₖ spinHalf k
+
+/-- **The entries of `S · S`**: diagonal `sᶻ sᶻ`, `½` between `↑↓` and `↓↑`, zero elsewhere. -/
+theorem spinExchange_apply (p q : Fin 2 × Fin 2) :
+    spinExchange p q = if p = q then sz p.1 * sz p.2 else if q = (p.2, p.1) then 1 / 2 else 0
+
+/-- The singlet `(↑↓ - ↓↑)/√2` (unnormalized). -/
+def singlet : Fin 2 × Fin 2 → ℂ := fun p ↦ if p = (0, 1) then 1 else if p = (1, 0) then -1 else 0
+
+theorem spinExchange_singlet : spinExchange *ᵥ singlet = (-3 / 4 : ℂ) • singlet
+
+theorem spinExchange_triplet_up : spinExchange *ᵥ tripletUp = (1 / 4 : ℂ) • tripletUp
+
+/-- `[x = y]` as a complex number. -/
+def kd {X : Type*} [DecidableEq X] (x y : X) : ℂ := if x = y then 1 else 0
+
+/-- **The leg bond couples each leg only to itself**: between rungs `r → t` and `s → u`, the
+operator `∑_α legS α ⊗ legS α` is `S · S` on the leg-0 spins (identity on leg 1) plus `S · S` on the
+leg-1 spins (identity on leg 0). -/
+theorem legBond_apply (r s t u : Fin 2 × Fin 2) :
+    (∑ α, legS α ⊗ₖ legS α) (r, s) (t, u) =
+      spinExchange (r.1, s.1) (t.1, u.1) * (kd r.2 t.2 * kd s.2 u.2) +
+        kd r.1 t.1 * kd s.1 u.1 * spinExchange (r.2, s.2) (t.2, u.2)
+
+/-- **Diagonal entries**: at a product state `σ` the ladder's energy is the classical one, with
+each leg spin coupled to the same leg on the next rung and the two spins of a rung coupled by
+`Jperp`. -/
+theorem physicalHamiltonian_diag (Jperp : ℝ) (L : ℕ) (σ : Fin L → Fin 2 × Fin 2) :
+    physicalHamiltonian Jperp L σ σ =
+      ∑ j : Fin L, (sz (σ j).1 * sz (σ (finRotate L j)).1 +
+          sz (σ j).2 * sz (σ (finRotate L j)).2) +
+        (Jperp : ℂ) * ∑ j : Fin L, sz (σ j).1 * sz (σ j).2
+
+/-- The configuration with every spin up. -/
+def upConfig (L : ℕ) : Fin L → Fin 2 × Fin 2 := fun _ ↦ (0, 0)
+
+/-- The product state with every spin up. -/
+def allUp (L : ℕ) : (Fin L → Fin 2 × Fin 2) → ℂ := fun σ ↦ if σ = upConfig L then 1 else 0
+
+/-- **The all-up state is an eigenvector** with energy `(2 + Jperp) L / 4`: `L` bonds per leg on
+two legs at `¼` each, and `L` rungs at `Jperp / 4` each. -/
+theorem physicalHamiltonian_allUp (Jperp : ℝ) (L : ℕ) :
+    physicalHamiltonian Jperp L *ᵥ allUp L = ((2 + Jperp) * L / 4 : ℂ) • allUp L
+```
+
+---
+
+## 7. The trial state inside Lean (follow-up patch 0003, not in the pull request)
+
+`Models/HeisenbergLadderTrial.lean` replaces the assumption `htrial` (an eigenvalue of the 64-rung ladder below
+−64a) by one inequality between two integers, `TrialInequality`. Lean proves, kernel-checked with standard axioms
+only, that this inequality implies `htrial`: it blocks two rungs into a cell, shows the ladder is then a ring of cells
+with the integer bond `bondI / 4`, uses Lu's matrix-product energy formula and the variational principle. So the
+theorem below depends on the trace table and one explicit integer statement, and not on `TrialEnergy.jl`.
+
+The data file `Models/HeisenbergLadderTrialData.lean` holds the two tensors (32 × 4 × 32 each) of the trial state,
+times 2¹² and rounded, as natural numbers with 8192 added.
+
+**Check the inequality yourself** (about one minute, exact integers):
+```
+pip install python-flint
+python3 python/check_trial_int.py path/to/CertifiedGaps/code/lean/CertifiedGaps/Models/HeisenbergLadderTrialData.lean
+```
+It reads the numbers from the Lean file and builds `bondI` literally as below. Result: energy per rung
+−1.15608450 < −1.15607, so `TrialInequality` holds.
+
+You do **not** need to check that `bondI` or the tensors are "right": Lean proves that `TrialInequality`, whatever
+the numbers, implies an eigenvalue of Lu's `physicalHamiltonian 1 64` below −64a. A wrong bond or bad tensors would
+make the Lean proof fail or the inequality false, never the theorem wrong. What you check is only that the
+inequality is true, which is what the script does (it would matter only if the script computed something other than
+the Lean definitions, so it mirrors them line by line).
+
+### Lu (existing library): the transfer matrix and the energy insertion
+
+```lean
+/-- The transfer matrix `T = ∑ₛ Aₛ ⊗ Aₛ` of a real matrix-product state. -/
+def transfer (A : d → Matrix D D ℤ) : Matrix (D × D) (D × D) ℤ :=
+  ∑ s, A s ⊗ₖ A s
+
+/-- The two-site energy insertion `O = ∑ h(st; s't') (Aₛ Aₜ) ⊗ (Aₛ' Aₜ')` of the bond `h`, with
+rows of `h` the output pair and columns the input pair. -/
+def insertion (h : Matrix (d × d) (d × d) ℤ) (A : d → Matrix D D ℤ) :
+    Matrix (D × D) (D × D) ℤ :=
+  ∑ p : d × d, ∑ q : d × d, h p q • ((A p.1 * A p.2) ⊗ₖ (A q.1 * A q.2))
+```
+
+### NEW: the integer bond, the tensors and the inequality
+
+```lean
+/-- `2 sᶻ` of one spin. -/
+def sgI (s : Fin 2) : ℤ := if s = 0 then 1 else -1
+
+/-- `4 S · S` of two spins ½, as an integer matrix. -/
+def exI (p q : Rung) : ℤ := if p = q then sgI p.1 * sgI p.2 else if q = (p.2, p.1) then 2 else 0
+
+/-- `[x = y]` as an integer. -/
+def kdI {X : Type*} [DecidableEq X] (x y : X) : ℤ := if x = y then 1 else 0
+
+/-- `4 ×` the leg bond between rungs `r → t` and `s → u`. -/
+def legI (r s t u : Rung) : ℤ :=
+  exI (r.1, s.1) (t.1, u.1) * (kdI r.2 t.2 * kdI s.2 u.2) +
+    kdI r.1 t.1 * kdI s.1 u.1 * exI (r.2, s.2) (t.2, u.2)
+
+/-- `4 ×` the cell term. -/
+def cellI (c e : Rung × Rung) : ℤ :=
+  legI c.1 c.2 e.1 e.2 + exI c.1 e.1 * kdI c.2 e.2 + kdI c.1 e.1 * exI c.2 e.2
+
+/-- `4 ×` the two-cell bond: the cell term on the first cell plus the leg bond between cells. -/
+def bondI : Matrix ((Rung × Rung) × (Rung × Rung)) ((Rung × Rung) × (Rung × Rung)) ℤ :=
+  of fun p q ↦ cellI p.1 q.1 * kdI p.2 q.2 +
+    kdI p.1.1 q.1.1 * kdI p.2.2 q.2.2 * legI p.1.2 p.2.1 q.1.2 q.2.1
+
+/-- The tensor `A s` (`32 × 32` integers) of the trial state. -/
+def tensorA (r : Rung) : Matrix (Fin 32) (Fin 32) ℤ :=
+  of fun a b ↦ ((rawA.getD (128 * (a : ℕ) + 32 * (2 * (r.1 : ℕ) + r.2) + b) 0 : ℕ) : ℤ) - 8192
+
+/-- The tensor `B s` (`32 × 32` integers) of the trial state. -/
+def tensorB (r : Rung) : Matrix (Fin 32) (Fin 32) ℤ :=
+  of fun a b ↦ ((rawB.getD (128 * (a : ℕ) + 32 * (2 * (r.1 : ℕ) + r.2) + b) 0 : ℕ) : ℤ) - 8192
+
+/-- The cell tensor `A r * B s` of the trial state on two rungs `(r, s)`. -/
+def cellTensor (c : Rung × Rung) : Matrix (Fin 32) (Fin 32) ℤ := tensorA c.1 * tensorB c.2
+
+/-- `Tr (T³⁰ O)`: `32 ×` this is `4 ×` the energy of the trial state on `64` rungs. -/
+def trialU : ℤ := trace (MPS.transfer cellTensor ^ 30 * MPS.insertion bondI cellTensor)
+
+/-- `Tr T³²`: the squared norm of the trial state on `64` rungs. -/
+def trialV : ℤ := trace (MPS.transfer cellTensor ^ 32)
+
+/-- **The trial inequality**: energy per rung `trialU / (8 trialV)` below `-115607/100000`. -/
+def TrialInequality : Prop := 100000 * trialU < -924856 * trialV
+
+/-- **Gap from the trace table and one integer inequality.** -/
+theorem gap_of_table_and_trial (htab : Magic.LadderTable) (ht : TrialInequality) {L : ℕ}
+    (hL : 32 ≤ L) (hLe : Even L) :
+    GapGT (physicalSpectrum 1 L) (Real.log 17.15473 / (99 / 5))
+```
+
+---
+
+## 8. Optional: `TrialInequality` by a compiled run (`lean-compiled/`, not in the patches)
+
+This lives outside CertifiedGaps, so the theorems there stay kernel-only.
+
+```lean
+-- LadderCompiled.lean (standard axioms only; the kernel checks it)
+theorem trialInequality_of_check (h : LadderEval.check = true) : TrialInequality
+
+-- LadderCompiledRun.lean
+theorem trialInequality : TrialInequality :=
+  trialInequality_of_check (by native_decide)
+
+theorem gap_of_table (htab : Magic.LadderTable) {L : ℕ} (hL : 32 ≤ L) (hLe : Even L) :
+    GapGT (physicalSpectrum 1 L) (Real.log 17.15473 / (99 / 5))
+```
+
+`#print axioms gap_of_table` gives `propext`, `Classical.choice`, `Quot.sound` and `CertifiedGaps.LadderCompiled.trialInequality._native.native_decide.ax_1_1`. The last one is trusted. It says the compiled evaluation of `LadderEval.check` returned `true`.
+
+**Trusted here:** the Lean compiler and runtime, for this one evaluation. The evaluator `LadderEval` itself needs no reading, because `trialInequality_of_check` proves that its arrays are the matrices of section 7. That includes its copy of the tensor data (`rawA_eq`, `rawB_eq`). With this, the only hypothesis left is `LadderTable`.
 
 ---
 

@@ -1,0 +1,6 @@
+name = "ladder_eval"
+defaultTargets = ["LadderEval"]
+
+[[lean_lib]]
+name = "LadderEval"
+precompileModules = true

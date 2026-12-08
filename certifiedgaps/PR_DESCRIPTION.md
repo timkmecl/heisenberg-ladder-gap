@@ -11,15 +11,20 @@ certified gap > 0.143552016 for every even ring length L ≥ 32 rungs, with a Le
     and `verified_ring_spectrum`. For the two twists they come from a uniform-gauge block builder
     and `verified_eigen`.
   - **Trial bound.** E0(64)/64 < −1.15607, from a χ = 32 MPS, evaluated in Arb ball arithmetic.
+  - The table entries are the enclosures widened by 5·10⁻⁹ and rounded outward to 9 decimals.
+    The margin leaves room for a later, independent enclosure (an integer computation in Lean)
+    to land inside the same table. It does not change the seed's defects or the gap.
 - **Lean** (`Models/HeisenbergLadder{Magic,Sectors,Twisted,Seed,Gap}.lean`). The physical ladder,
   in a real "magic" basis, is an `RPRing` with an A4 sector scheme. The twisted physical ladders
   are the sign- and cycle-twisted magic rings. Besides the seeded record,
   `HeisenbergLadder.Magic.gap_of_inputs` proves `GapGT (physicalSpectrum 1 L) (log 17.15473 / (99/5))`
   for even L ≥ 32 from the nine table entries and the trial eigenvalue alone. It uses only the
   standard axioms.
-- **Statement sheet:** [LEAN_STATEMENT.md](https://github.com/timkmecl/heisenberg-ladder-gap/blob/main/LEAN_STATEMENT.md) lists `gap_of_inputs` and every definition its statement uses, verbatim, marking which are existing library definitions and which are new in this PR.
+- **Sanity lemmas** (second commit). `Models/HeisenbergLadderSanity.lean` proves facts about `physicalHamiltonian` that a reader can check by hand: the singlet and triplet spectrum of the rung term, that leg bonds couple each leg only to itself, the diagonal entries (classical energy with the right neighbours, signs and J⊥), and the all-up eigenvalue (2 + J⊥) L / 4.
+- **Statement sheet:** [LEAN_STATEMENT.md](https://github.com/timkmecl/heisenberg-ladder-gap/blob/main/LEAN_STATEMENT.md) lists `gap_of_inputs` and every definition its statement uses, verbatim, marking which are existing library definitions and which are new in this PR (Section 6 covers the sanity lemmas).
 - **Paper:** T. Kmecl, *A uniform spectral gap for the isotropic two-leg spin-½ Heisenberg ladder*
-  (2026), https://github.com/timkmecl/heisenberg-ladder-gap
+  (2026), https://github.com/timkmecl/heisenberg-ladder-gap, archived at
+  https://doi.org/10.5281/zenodo.24870932
 
 ## Checklist for a new or improved record
 
@@ -35,19 +40,24 @@ certified gap > 0.143552016 for every even ring length L ≥ 32 rungs, with a Le
 - [x] Root `README.md` summary table updated
 
 Locally, every CI job passes on this branch:
-- `lake build`
+- `lake build` (`CertifiedGaps` and `Leaderboard`)
 - `leaderboard_audit`
-- `leanchecker` on the new modules
+- `leanchecker` on the new modules, and `#print axioms` (standard axioms only)
 - `check_records.jl` with `--lean-records`
 - the validator's `Pkg.test()`
 - `check.jl` and `check.jl --full`
 
+The second commit adds only a Lean file (and its import), so the Julia and data checks are
+unchanged by it.
+
 ## For reviewers
 
-- **Trusted base, beyond the existing core.** Two pieces of new code are trusted:
-  - the twisted block builder `src/TwistedLadder.jl` (an exact symmetry reduction plus a gauge
-    change);
-  - the Arb trial evaluation.
+- **Trusted base, beyond the existing core.**
+  - For both the leaderboard number and the Lean theorems: the twisted block builder
+    `src/TwistedLadder.jl` (an exact symmetry reduction plus a gauge change, which is not
+    formalized) and about 60 lines of `src/IsotropicLadder.jl` that sum and round the traces into
+    the table.
+  - The Arb trial evaluation `src/TrialEnergy.jl` (one energy per rung on 64 rungs).
 - **Cross-checks** run by `check.jl --full`:
   - at θ = 0, the twisted builder reproduces the core spectra;
   - every spectrum satisfies Tr H = 0 and Tr H² = 9n·4ⁿ/16 exactly;

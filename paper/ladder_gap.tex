@@ -70,6 +70,10 @@ length $\approx3.2$ rungs. Rigorous gap results were previously limited to the s
 computer-assisted framework of Lu~\cite{Lu26}, uniform gaps for all even $L\ge4$ are certified at the five
 rung couplings $J_\perp\in\{4,\tfrac72,3,\tfrac52,163069/65536\approx2.488\}$, and Lu reports that four-rung seeds fail
 at $J_\perp=326133/131072$ on his search grid, and for every inverse temperature at $J_\perp=2$ and $J_\perp=\tfrac32$.
+The purity bootstrap has also been extended to higher dimensions, near-degenerate ground states, fermions and
+tensor-network states by Grover~\cite{Gro26}. Richards-Smith~\cite{RS26} proved a uniform gap for the spin-one
+chain with single-ion anisotropy near $D/J=1/4$, with a Lean~4 formalization of the deduction from finite trace
+inputs similar in structure to ours.
 
 \paragraph{Strategy.} We follow the purity bootstrap of~\cite{OAI268}, which proved the spin-one Haldane gap.
 One partition function $Z_L(b)$ carries two probability distributions, the Gibbs weights of the
@@ -601,7 +605,7 @@ Take $a=115607/100000$, $b_0=11$, $k=16$ and $\rho=9/5$, so that $n_0=2k=32$ and
 \paragraph{Trace table.} By Proposition~\ref{prop:spectra}, the nine shifted traces $Z_n(b_0,g)=e^{-b_0an}\Tr e^{-b_0H_n(g)}$
 ($n=4,6,8$; $g=1,P_z,C$) are enclosed in intervals of width below $10^{-13}$. We use the slightly coarser table of the
 supplementary certificate and of the Lean theorem. It consists of the enclosures of the second implementation
-(Section~\ref{sec:provenance}), of width below $1.1\cdot10^{-7}$, rounded outward to $12$ decimals, and the enclosures of
+(Section~\ref{sec:provenance}), of width below $1.1\cdot10^{-7}$, widened by $5\cdot10^{-9}$ and rounded outward to $9$ decimals, and the enclosures of
 both implementations lie inside it. By~\eqref{eq:sector-inversion} (with $P=P_z$ and
 Lemma~\ref{lem:conj} for $C$), the sector moments at $b_0=11$ obey
 \[
@@ -623,7 +627,7 @@ applies with
 \Bigl(\tfrac{11}{100},\tfrac{38697}{50000}\Bigr)\ \text{for }N,
 \]
 with margins $F(v)-\mathcal B>5.6\cdot10^{-5}$, $2.0\cdot10^{-8}$, $5.1\cdot10^{-6}$ (exact rational arithmetic). Take
-the masses $m_I=1.012283724598$, $m_O=0.006442110529$, $m_N=0.149658072039$, upper bounds for the moments at $n=8$.
+the masses $m_I=1.01228373025$, $m_O=0.00644211425$, $m_N=0.14965807475$, upper bounds for the moments at $n=8$.
 
 \paragraph{Seed.} Proposition~\ref{prop:seed} applies, the trial hypothesis (c) being Proposition~\ref{prop:trial}
 ($4k=64$). Every hypothesis is an inequality between rationals, checked exactly:
@@ -666,7 +670,8 @@ $\gamma_L>\log(23.17497)/22>0.1428$ for even $L\ge36$.
 \section{Discussion}\label{sec:discussion}
 
 The bound is about $28\%$ of the numerical gap $0.502(5)$~\cite{GBW96}. The losses come from the capped-mass step (only three moments per sector)
-and from the trial-state margin. Ten-rung moments would sharpen the filters. Rings with $4\le L<32$ are not covered.
+and from the trial-state margin. Ten-rung moments would sharpen the filters, and exact integer Chebyshev recurrences for traces, as used
+in~\cite{RS26}, are one way to compute them. Rings with $4\le L<32$ are not covered.
 They could be treated by direct verified diagonalization for small $L$ together with a second seed. The transfer
 construction of Section~\ref{sec:transfer} holds for every real $J_\perp$, so the same method applies along the whole
 line of rung couplings, provided the initialization succeeds. The deduction of Theorem~\ref{thm:main} from the finite inputs is formally verified in
@@ -684,7 +689,8 @@ Lu's~\cite{Lu26}. This paper re-proves all statements it uses from those works (
 so they are cited for credit only. The adaptation, code and text were produced with an AI assistant (Claude, Anthropic). Two
 independent AI audits were performed. The first covered the transfer and sector lemmas and the seed logic. The second covered the trial-energy
 evaluation and the enclosure code (re-derivation from scratch, an independent Hamiltonian, explicit-vector checks, and
-40-digit verification at four rungs). Their reports are available on request. No human specialist review has yet taken place. The repository \url{https://github.com/timkmecl/heisenberg-ladder-gap} contains
+40-digit verification at four rungs). Their reports are available on request. No human specialist review has yet taken place. The repository \url{https://github.com/timkmecl/heisenberg-ladder-gap}, archived at
+\href{https://doi.org/10.5281/zenodo.24870932}{doi:10.5281/zenodo.24870932}, contains
 all code and certificates, in two independent implementations.
 
 \paragraph{First implementation (Python, Arb).} \texttt{arb\_enclose.py} (Proposition~\ref{prop:spectra}),
@@ -730,7 +736,12 @@ Section~\ref{sec:model}. For the three twists used here it has the same trace as
 $R_z(\pi)$ are symmetric and Lean proves the equality for $R=R_z(2\pi/3)$. The repository's leaderboard
 record \texttt{Leaderboard.Records.HeisenbergLadder.Jperp\_1} states the seeded form
 $(L_0,r,\beta,n_0,s,t)=(32,\,17.15473,\,99/5,\,32,\,0.01129392,\,0.02109618)$. Only the finite
-numerical content, the nine enclosures and the trial energy, remains outside Lean.
+numerical content, the nine enclosures and the trial energy, remains outside Lean. A second theorem,
+\texttt{gap\_of\_table\_and\_trial}, also brings the trial state into Lean. Two rungs are blocked into a cell,
+the ladder becomes a ring of cells with an integer bond, and the energy formula~\eqref{eq:trial-energy} and the
+variational principle are proved. The trial hypothesis is then one inequality between traces of explicit integer
+matrices, built from the tensors multiplied by $2^{12}$ and rounded. It holds in exact integer arithmetic (energy per
+rung $-1.1560845<-a$), checked outside Lean by a short script.
 
 \appendix
 \section{Rung matrices}\label{app:matrices}
@@ -770,6 +781,8 @@ conditions) were produced by the repository's generator \texttt{lean\_chains.jl}
 \begin{thebibliography}{99}
 \bibitem{OAI268} OpenAI, \emph{The periodic spin-one Haldane gap}, preprint (September 2026), github.com/openai/math.
 \bibitem{Lu26} S.~Lu, \emph{Bridging Gaps with Tensor Networks: From the Haldane Gap and Beyond}, arXiv:2611.11049 (2026); CertifiedGaps repository, github.com/LionSR/CertifiedGaps.
+\bibitem{Gro26} T.~Grover, \emph{Extensions of the Haldane gap proof: higher dimensions, near degeneracy, fermions and tensor-network states}, arXiv:2611.07400 (2026).
+\bibitem{RS26} D.~Richards-Smith, \emph{A uniform Haldane gap bound for the spin-1 Heisenberg chain with single-ion anisotropy near $D/J=1/4$}, arXiv:2611.39275 (2026).
 \bibitem{Xie26} Y.~Xie, \emph{What the Machine Invented: Mining New Mathematical Instruments from OpenAI's October 2026 Release of AI-Generated Mathematics}, arXiv:2610.17090 (2026).
 \bibitem{Arb} F.~Johansson, Arb: efficient arbitrary-precision midpoint-radius interval arithmetic, IEEE Trans.\ Comput.\ \textbf{66} (2017) 1281--1292.
 \bibitem{DRS92} E.~Dagotto, J.~Riera, D.~Scalapino, Superconductivity in ladders and coupled planes, Phys.\ Rev.\ B \textbf{45} (1992) 5744.

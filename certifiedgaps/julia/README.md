@@ -34,7 +34,7 @@ shift $a = 115607/100000$ per rung):
 
 1. **Trace table.** Shifted traces $`e^{-\beta_0 a n}\,\mathrm{Tr}\, e^{-\beta_0 H_n(R)}`$ of the
    ladder whose closing bond is rotated by $R = 1$, $R_z(\pi)$, $R_z(2\pi/3)$, on $n = 4, 6, 8$
-   rungs, enclosed and rounded outward to 12 decimals. In the magic basis of a rung the spatial
+   rungs, enclosed, widened by $`5\cdot 10^{-9}`$ and rounded outward to 9 decimals. In the magic basis of a rung the spatial
    transfer matrix splits into three tetrahedral sectors $I, O, N$, whose moments are linear
    combinations of the nine traces (proved in Lean: `sectorApprox_ladderTraces`).
 2. **Polynomial filters** $x^4 (x^2 - t)^2$ on the moments of orders 4, 6, 8 cap every spatial

@@ -2,6 +2,8 @@
 
 **Tim Kmecl**, 2026
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24870932.svg)](https://doi.org/10.5281/zenodo.24870932)
+
 For the periodic two-leg spin-½ Heisenberg ladder with equal leg and rung couplings,
 
 $$H_L=\sum_{j=1}^{L}\Bigl(\mathbf S_{1,j}\cdot\mathbf S_{2,j}+\sum_{a=1,2}\mathbf S_{a,j}\cdot\mathbf S_{a,j+1}\Bigr),\qquad \mathbf S_{a,L+1}=\mathbf S_{a,1},$$
@@ -23,9 +25,9 @@ The proof is computer-assisted and has three layers:
 2. **Ten numbers (two independent implementations).** The nine shifted traces $e^{-11an}\,\mathrm{Tr}\,e^{-11H_n(R)}$, for $n=4,6,8$ rungs and closing-bond rotations $R\in\{1,R_z(\pi),R_z(2\pi/3)\}$, and one trial-state energy $E_0(64)<-64a$, with $a=115607/100000$. They are computed with rigorous error control twice, by unrelated code:
    - in Python with Arb ball arithmetic ([`python/`](python/));
    - in Julia inside CertifiedGaps, with that repository's verified-eigenvalue pipeline ([`certifiedgaps/julia/`](certifiedgaps/julia/)).
-3. **Formal proof (Lean 4).** The theorem `CertifiedGaps.HeisenbergLadder.Magic.gap_of_inputs` derives the gap for all even $L\ge32$ from **only** those ten numbers. It covers the change of basis, the sector form of the twisted traces, the seed and the doubling chain ([`certifiedgaps/lean/`](certifiedgaps/lean/)). There is no `sorry`, and the only axioms are `propext`, `Classical.choice` and `Quot.sound`. **[LEAN_STATEMENT.md](LEAN_STATEMENT.md)** lists, verbatim, the theorem and every definition its statement uses, marking which come from CertifiedGaps and which are new, and what stays outside Lean.
+3. **Formal proof (Lean 4).** The theorem `CertifiedGaps.HeisenbergLadder.Magic.gap_of_inputs` derives the gap for all even $L\ge32$ from **only** those ten numbers. It covers the change of basis, the sector form of the twisted traces, the seed and the doubling chain ([`certifiedgaps/lean/`](certifiedgaps/lean/)). There is no `sorry`, and the only axioms are `propext`, `Classical.choice` and `Quot.sound`. A second theorem, `CertifiedGaps.HeisenbergLadder.Trial.gap_of_table_and_trial` (follow-up patch, not in the pull request), brings the trial state into Lean: it needs only the nine traces and one explicit integer inequality about the trial state's tensors, which [`python/check_trial_int.py`](python/check_trial_int.py) checks in exact arithmetic in about a minute. **[LEAN_STATEMENT.md](LEAN_STATEMENT.md)** lists, verbatim, the theorem and every definition its statement uses, marking which come from CertifiedGaps and which are new, and what stays outside Lean.
 
-The trust that remains outside the Lean kernel is in the ten numbers. Each was computed by both implementations, and the Lean hypotheses use CertifiedGaps' existing definition of the ladder Hamiltonian.
+The trust that remains outside the Lean kernel is in the nine traces (and, for `gap_of_inputs`, the trial energy; for `gap_of_table_and_trial`, only the integer inequality). Each was computed by both implementations, and the Lean hypotheses use CertifiedGaps' existing definition of the ladder Hamiltonian.
 
 ## Repository layout
 
@@ -36,6 +38,7 @@ python/           first implementation (Python + Arb)
   arb_enclose.py      rigorous enclosures of all eigenvalues of the twisted Hamiltonians, n = 4, 6, 8
   trial_energy.py     rigorous energy of the χ = 32 matrix-product trial state (itebd.py: the state, h2)
   check_table.py      checks that these enclosures lie inside the table of the Lean theorem
+  check_trial_int.py  checks the Lean hypothesis TrialInequality in exact integers (reads the Lean data file)
   seed_exact.py       seed in ball arithmetic (first-draft seed (36, 22))
   lean_chain.py       rational doubling chain for a seed
   algebra_check.py    exact (sympy) check of the rung algebra and symmetry matrices
@@ -48,10 +51,13 @@ data/
   final_seed_L36.json, lean_Jperp_1.*         first-draft seed (36, 22): γ_L > 0.1428 for L ≥ 36
   final_seed_L40_narrow.json, lean_Jperp_1_narrow.*   variant: γ_L > 0.1532 for L ≥ 40
 certifiedgaps/    contribution to LionSR/CertifiedGaps
-  patches/            one commit against LionSR/CertifiedGaps@52ddcdc (authoritative)
+  patches/            the pull request: two commits against LionSR/CertifiedGaps@52ddcdc (authoritative)
+  followup/           a third commit on top: the trial state in Lean (gap_of_table_and_trial), not in the pull request
   lean/               copies of the five Lean files (HeisenbergLadder{Magic,Sectors,Twisted,Seed,Gap}.lean)
   julia/              copy of the model directory code/models/heisenberg_ladder_isotropic
   CI.md               local run of that repository's CI on the patches
+lean-compiled/    optional: discharges TrialInequality inside Lean by a compiled run (trusts the Lean compiler)
+lean-stage3/      Stage 3: the trace table from nine integer totals (kernel-only reduction, compiled runs)
 ```
 
 The files under `certifiedgaps/lean` and `certifiedgaps/julia` are copies for reading. They build and run only inside CertifiedGaps with the patches applied.
@@ -68,7 +74,7 @@ git checkout 52ddcdc
 git am /path/to/heisenberg-ladder-gap/certifiedgaps/patches/*.patch
 
 lake exe cache get
-lake build CertifiedGaps.Models.HeisenbergLadderGap Leaderboard      # the Lean proof
+lake build CertifiedGaps.Models.HeisenbergLadderGap CertifiedGaps.Models.HeisenbergLadderTrial Leaderboard   # the Lean proofs
 OPENBLAS_NUM_THREADS=1 julia --project=code/julia -e 'using Pkg; Pkg.instantiate()'
 OPENBLAS_NUM_THREADS=1 julia --project=code/julia \
     code/models/heisenberg_ladder_isotropic/check.jl --full            # ~5 min
@@ -83,6 +89,14 @@ import CertifiedGaps.Models.HeisenbergLadderGap
 #check @CertifiedGaps.HeisenbergLadder.Magic.gap_of_inputs
 #print axioms CertifiedGaps.HeisenbergLadder.Magic.gap_of_inputs
 ```
+
+### Optional: the trial inequality inside Lean
+
+With the follow-up patch, two hypotheses remain, the trace table and `TrialInequality`. `lean-compiled/` proves the second one by a compiled run (`native_decide`). Every step of it is kernel-checked except the evaluation itself, so the trust adds the Lean compiler. That takes about 35 min on two cores. See `lean-compiled/README.md`.
+
+### Stage 3: the trace table from integer totals
+
+`lean-stage3/` proves the gap from two integer statements: nine totals of an integer Horner recursion of the twisted ladders, and the trial inequality. Everything in between, including that the totals enclose the table's traces, is kernel-checked (standard axioms only). The totals can be checked by `lean-stage3/totals.jl`, an independent integer program (about 1.5 h at 8 rungs), or inside Lean by nine compiled runs (`native_decide` on a precompiled copy of the evaluator, proved equal to the original). With `lean-compiled/` as well, `ladder_gap` in `lean-stage3/LadderStage3/Gap.lean` has no hypotheses; its only extra trust is the Lean compiler. The compiled runs take several hours, and the largest (8 rungs, twist C) needs a machine with more than 8 GB of RAM. See `lean-stage3/README.md`.
 
 ### First implementation (Python)
 
@@ -107,7 +121,7 @@ To recompute the enclosures, run `python3 arb_enclose.py 4`, `python3 arb_enclos
 
 ## Citation
 
-See [`CITATION.cff`](CITATION.cff). Please cite the archived version (Zenodo DOI) or the paper.
+See [`CITATION.cff`](CITATION.cff). Please cite the archived version, [doi:10.5281/zenodo.24870932](https://doi.org/10.5281/zenodo.24870932), or the paper.
 
 ## License
 
