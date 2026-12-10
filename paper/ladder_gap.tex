@@ -37,10 +37,10 @@ rung coupling, and computer-assisted certificates reached only five isolated cou
 
 We prove that at $J_\perp=1$, for every even number of rungs $L\ge32$, the periodic ladder has a unique ground state and
 a spectral gap $\gamma_L>0.1435$. This result is formally verified in Lean~4 (the deduction from the finite inputs by
-the kernel, the inputs themselves by compiled evaluation). Extending the method from single couplings to closed
-intervals of couplings by log-convexity of partition functions, we prove $\gamma_L>0.1134$ uniformly for all
-$J_\perp\ge1$, and $\gamma_L>0.054\,J_\perp$ for $J_\perp\ge3$; equivalently, $H^{\rm rung}_L+\varepsilon H^{\rm leg}_L$ has a gap
-above $0.054$ for every $\varepsilon\in[0,1]$. By spectral flow, the infinite-volume ground state of the isotropic ladder is
+the kernel, the inputs themselves by compiled evaluation, that is, trusting the Lean compiler). Extending the method from single couplings to closed
+intervals of couplings by log-convexity of partition functions, we prove $\gamma_L>\max(0.1134,\,0.054\,J_\perp)$ for
+all $J_\perp\ge1$; equivalently, $H^{\rm rung}_L+\varepsilon H^{\rm leg}_L$ has a gap
+above $0.054$ for every $\varepsilon\in[0,1]$. By spectral flow, the limit of the ring ground states of the isotropic ladder is
 the image of the rung-singlet product state under a quasi-local automorphism that commutes with $SU(2)$, the leg
 exchange, translations, reflection and time reversal: the isotropic ladder lies in the trivial (rung-singlet) gapped
 phase.
@@ -113,9 +113,12 @@ H^\varepsilon_L=\sum_j\bS_{1,j}\cdot\bS_{2,j}+\varepsilon\sum_{j,a}\bS_{a,j}\cdo
 \]
 
 \begin{theorem}[All couplings $J_\perp\ge1$]\label{thm:ray-intro}
-For every $J_\perp\ge1$ and every even $L\ge32$ the ground state of $H_L$ is unique and $\gamma_L>0.1134$. Moreover
-$\gamma_L>0.054\,J_\perp$ for $J_\perp\ge3$. Equivalently, for every $\varepsilon\in[0,1]$ and even $L\ge32$, $H^\varepsilon_L$ has a
-unique ground state and a gap above $0.054$.
+For every $J_\perp\ge1$ and every even $L\ge32$ the ground state of $H_L$ is unique and
+\[
+\gamma_L>\max\bigl(0.1134,\;0.054\,J_\perp\bigr).
+\]
+Equivalently, for every $\varepsilon\in[0,1]$ and even $L\ge32$, $H^\varepsilon_L$ has a unique ground state and a gap above
+$0.054$ (the bound $0.054\,J_\perp$ is the one relevant for $J_\perp\ge2.1$).
 \end{theorem}
 
 \begin{corollary}[Rung-singlet phase]\label{cor:phase-intro}
@@ -123,8 +126,8 @@ The ground states of $H^\varepsilon_{L}$ converge as $L\to\infty$. For the isotr
 image of the rung-singlet product state $\bigotimes_j|s\rangle\langle s|_j$ under a quasi-local automorphism, generated
 by a time-dependent interaction with almost-exponential decay, that commutes with the $SU(2)$ action, the leg exchange,
 the translations, the reflection and time reversal; its GNS Hamiltonian has a simple ground state and a gap above
-$0.054$. In particular, the isotropic ladder is in the same gapped phase as decoupled rung singlets: the trivial
-symmetry-protected phase.
+$0.054$. In particular, the isotropic ladder is in the same gapped phase as decoupled rung singlets, in the sense of
+automorphic equivalence~\cite{BMNS12}: the trivial symmetry-protected phase.
 \end{corollary}
 
 Theorem~\ref{thm:ray-intro} and Corollary~\ref{cor:phase-intro} are Theorem~\ref{thm:ray} and
@@ -144,14 +147,11 @@ partition functions.
 \item \emph{Eight-rung seeds} (Sections~\ref{sec:seed}--\ref{sec:computations}). Complete twisted spectra on rings of $4$, $6$ and $8$
 rungs, enclosed in ball arithmetic using $S^z$ and translation symmetry (blocks up to dimension $1620$), together with
 polynomial moment filters, capped-mass bounds and a $64$-rung matrix-product trial state, give purity seeds at length $32$.
-Lu's four-rung seeds do not reach below $J_\perp\approx2.488$.
 \item \emph{Interval certificates} (Section~\ref{sec:ray}). Convexity of $J\mapsto\log\Tr e^{-b(A+JB)}$, with chord and secant
 bounds, encloses trace tables uniformly on closed intervals of couplings from finitely many grid couplings; $49$ intervals
 cover $J_\perp\ge1$.
-\item \emph{Verification} (Section~\ref{sec:provenance}). Theorem~\ref{thm:main} is formally verified in Lean~4, and its finite
-inputs are reproduced by a second, independent implementation. For Theorem~\ref{thm:ray-intro}, the deduction from the grid
-traces and the trial energies (log-convexity, the interval tables, the seeds and the chains) is formally verified in Lean~4,
-and the interval certificates are also re-verified by an independent checker.
+\item \emph{Verification} (Section~\ref{sec:provenance}). Lean~4 formalizations of both theorems, and independent
+reimplementations of all computations; see the next paragraphs.
 \end{itemize}
 
 \paragraph{Strategy.} We follow the purity bootstrap of~\cite{OAI268}, which proved the spin-one Haldane gap.
@@ -162,7 +162,8 @@ Their purities control each other (Section~\ref{sec:bootstrap}), so two purity e
 $(n_0,b_0)$ propagate to all larger even lengths and give a uniform gap. The two initial estimates are
 obtained from short rings. Twisted partition functions on rings of $4,6,8$ rungs bound the spatial eigenvalues
 in each symmetry sector by polynomial filters, and a single trial state on $64$ rungs forces a dominant spatial
-weight (Section~\ref{sec:seed}). Compared with~\cite{OAI268}, the ladder needs a new transfer construction
+weight, because its energy makes $Z_{64}(b)>1$ while the filters keep all other spatial weights small
+(Section~\ref{sec:seed}). Compared with~\cite{OAI268}, the ladder needs a new transfer construction
 (each rung is a four-dimensional site carrying an on-site term, and the spins are half-integer), which we give
 in Section~\ref{sec:transfer}. The ladder's short correlation length lets the initialization succeed with
 much smaller rings. The final doubling step uses Lu's rational chain criterion~\cite{Lu26}, which we state and
@@ -178,25 +179,36 @@ twisted Hamiltonians on rings of $4,6,8$ rungs, of width at most $4.7\times10^{-
 (iii) finitely many rational and ball-arithmetic inequalities. Everything else is proved in the text. The
 step from (i) and (ii) to the theorem (the sector form of the twisted traces, the seed proposition and the doubling
 chain) is also formally verified in Lean~4, (i) and (ii) are also proved inside Lean by compiled evaluation, and
-(i), (ii) are reproduced by a second, independent implementation (Section~\ref{sec:provenance}). For Theorem~\ref{thm:ray-intro} the same computations are done at $59$ grid couplings, with one
-trial state for each of $49$ intervals; every inequality of the deduction is re-verified from a single certificate file by
-an independent checker (Section~\ref{sec:ray-cert}). [TO DO before submission: a second implementation of the grid traces
-and trial energies of the ray.] For Theorem~\ref{thm:ray-intro} the deduction from the $531$ grid enclosures and the $49$ trial
-bounds is formally verified in Lean~4, with only the standard axioms (Section~\ref{sec:provenance}); the enclosures and
-trial bounds themselves are hypotheses there.
+(i), (ii) are reproduced by a second, independent implementation (Section~\ref{sec:provenance}).
+
+For Theorem~\ref{thm:ray-intro} the same computations are done at $58$ grid couplings ($59$ grid points: one coupling is
+used at two temperatures), giving $531$ trace enclosures, with one trial state for each of $49$ intervals. Every inequality
+of the deduction is re-verified from a single certificate file by an independent checker (Section~\ref{sec:ray-cert}), and
+the deduction from the $531$ enclosures and the $49$ trial bounds is formally verified in Lean~4 with only the standard
+axioms; the enclosures and trial bounds themselves are hypotheses there. The grid traces and trial energies of the ray are
+also reproduced by a second implementation without shared code: all $531$ enclosures contain the new ones and all $49$ trial
+bounds lie above them (Section~\ref{sec:provenance}).
 
 \paragraph{Notation.} $\Tr$ is the trace, $\|\cdot\|$ the operator norm and $\|\cdot\|_F$ the Frobenius norm.
 For a self-adjoint (finite) matrix, $\lambda_1\le\lambda_2\le\cdots$ are its eigenvalues with multiplicity. The eigenvalues $\lambda_i(b)$ of the compact operator in Proposition~\ref{prop:transfer} are enumerated but not ordered. Throughout,
-$a\in\R$ is a fixed energy shift per rung, and for $b>0$ and $L\ge2$
+$a\in\R$ is a fixed energy shift per rung (in Section~\ref{sec:ray} it depends affinely on the coupling), and for $b>0$ and $L\ge2$
 \begin{equation}\label{eq:Z}
 Z_L(b)=\Tr e^{-b(H_L+aL)} .
 \end{equation}
 Some letters have a local meaning in different sections. The letter $C$ always denotes the cyclic rotation (the constant of the Remark in Section~\ref{sec:bootstrap} is $C_0$), and $P$ denotes
 an element of $D_2$. The letters $p,q$ are defect bounds, except for the integer $q$ of Lemma~\ref{lem:capped}, and $m$ is a local integer or bound (an event count, a momentum, a half-length or a capped mass).
+Likewise $D$ is the rotation representation $D(g)$ in Sections~\ref{sec:model}--\ref{sec:sectors}, a bound in
+Proposition~\ref{prop:seed}, and a spectral-flow generator in Section~\ref{sec:ray}; $\Lambda$ is the set of link labels in
+Section~\ref{sec:transfer} and a finite region in Section~\ref{sec:ray}; $J$ is the chain length in Theorem~\ref{thm:chain}
+and the rung coupling in Section~\ref{sec:ray}, where the chain length is written $J'$.
 
 \section{Twisted Hamiltonians and the rung algebra}\label{sec:model}
 
 \subsection{The symmetry group and twists}
+Twisting the closing bond of the ring by a spin rotation $g$ inserts the operator $U_g$ into the trace of the spatial transfer
+operator (Proposition~\ref{prop:transfer}). Traces with twists $1$, $P_z$ and $C$ therefore weight the symmetry sectors of
+that operator by characters, and combining them isolates each sector (Section~\ref{sec:sectors}).
+
 Let $\cG\subset SO(3)$ be the group of the $24$ proper signed permutation matrices. For $g\in\cG$ and each
 coordinate $\alpha\in\{x,y,z\}$ write
 \begin{equation}\label{eq:signed-perm}
@@ -235,6 +247,11 @@ seam with $\theta=\pi$ (this is $P_z\in D_2$) and $\theta=2\pi/3$ (conjugate to 
 hopping terms $S^+_{a,L-1}S^-_{a,0}$ acquire the phase $e^{i\theta}$.
 
 \subsection{The rung in the magic basis}
+The purpose of the following basis is a real symmetric transfer kernel. In it the rung term $h_r$ is diagonal and every spin
+operator is $i$ times a real antisymmetric matrix, so a leg bond $\bS\cdot\bS$ becomes minus a sum of products of real
+matrices (Lemma~\ref{lem:rung}). The antiferromagnetic sign is absorbed in this way, and the kernel~\eqref{eq:kernel} below is
+real and symmetric.
+
 On one rung, use the orthonormal basis
 \begin{equation}\label{eq:magic}
 \tfrac{1}{\sqrt2}(|{\uparrow\uparrow}\rangle+|{\downarrow\downarrow}\rangle),\
@@ -286,6 +303,10 @@ $0<t_1<\dots<t_k<b$ and $\ell_i\in\Lambda$. Let $\Omega_b=\bigsqcup_{k\ge0}\Lamb
 $\Delta_k(b)$ is the open simplex, with the measure $\mu$ equal to counting measure on labels times Lebesgue
 measure (unit mass on the empty history). Then $\mu(\Omega_b)=\sum_k6^kb^k/k!=e^{6b}$. Let
 $\cK_b=L^2(\Omega_b,\mu;\C)$ and let $\kappa$ denote complex conjugation on $\cK_b$.
+A history records the exchange events across one link between neighbouring rungs during the imaginary time
+$[0,b]$, with the type $\ell$ of each event. Expanding $e^{-bH}$ in the leg terms and taking the trace rung by rung turns the
+partition function into an integral over one history per link; the factor contributed by a rung depends only on the
+histories of its two links. This is the kernel below, and it transfers along the ladder one link at a time.
 
 For $x,y\in\Omega_b$ with no common time, merge their events in increasing time,
 $0<s_1<\dots<s_m<b$ with labels $\ell_1,\dots,\ell_m$, and define
@@ -362,7 +383,10 @@ different rungs commute and $e^{-tH^{(0)}}=\bigotimes_je^{-tJ_\perp h_r}$. The t
 product of the traces. At rung $j$, the factor is the time-ordered product, later times to the left, of the
 matrices inserted by the events on its two incident links, interlaced with the propagators
 $e^{-\Delta t\,J_\perp h_r}$, which is exactly~\eqref{eq:kernel}. The sum of absolute values of all terms is at most
-$4^ne^{3|J_\perp|nb/4}\sum_k(6nb/4)^k/k!<\infty$, so the regrouping by links is justified.
+$4^ne^{3|J_\perp|nb/4}\sum_k(6nb/4)^k/k!<\infty$, so the regrouping by links is justified. Explicitly, up to the null set
+of coinciding times, the simplex $\Delta_k(b)$ together with the choice of a link for each of the $k$ events splits into the
+products of the simplices of the events on each link; summing over $k$ and over these choices, Fubini's theorem turns the
+series into the integral over $\Omega_b^n$ below.
 
 \emph{Identification.} Label the links $e_0=(n-1,0)$ (the seam) and $e_j=(j-1,j)$ for $1\le j\le n-1$. For $n=4$
 these are $e_0=(3,0)$, $e_1=(0,1)$, $e_2=(1,2)$, $e_3=(2,3)$, and rung $j$ is the common endpoint of $e_j$ and $e_{j+1}$
@@ -386,6 +410,11 @@ $M\to\infty$. Proposition~\ref{prop:transfer} gives the same inequalities direct
 \end{remark}
 
 \section{Symmetry sectors}\label{sec:sectors}
+
+The seed of Section~\ref{sec:seed} has to show that one spatial eigenvalue dominates all others. The sectors make this
+feasible. The dominant eigenvalue lies in the sector $\iota$, whose eigenvalues occur once, while those of $o$ and $\nu$
+occur two and three times. Bounding each sector separately by its own moments is much sharper than bounding the full list,
+and it lets multiplicity alone exclude a dominant eigenvalue from $o$ and $\nu$.
 
 \begin{lemma}[Sector moments]\label{lem:sectors}
 For each $b>0$ there are three real lists $\iota=(\iota_i)$, $o=(o_i)$, $\nu=(\nu_i)$, square-summable, such that
@@ -424,7 +453,8 @@ Proposition~\ref{prop:transfer} these traces are $Z_n(b)$, $Z_n(b,P)$, $Z_n(b,C)
 
 In this section $(H_L)_{L\ge4\text{ even}}$ is any family of non-scalar self-adjoint matrices, $a\in\R$, and for
 every $b>0$ a real list $(\lambda_i(b))$ with $\sum|\lambda_i(b)|^4<\infty$ satisfies
-$Z_L(b)=\sum_i|\lambda_i(b)|^L$ for even $L\ge4$. By Proposition~\ref{prop:transfer} this holds for the ladder, and the ladder Hamiltonians are non-scalar, because $\Tr H_L=0$ while the state with all spins up has energy $3L/4$.
+$Z_L(b)=\sum_i|\lambda_i(b)|^L$ for even $L\ge4$. By Proposition~\ref{prop:transfer} this holds for the ladder, and the ladder Hamiltonians are non-scalar, because $\Tr H_L=0$ while the state with all spins up has energy $(J_\perp+2)L/4$,
+and for $J_\perp=-2$ because $H^{\rm leg}_L$ and $H^{\rm rung}_L$ are traceless and linearly independent.
 For even $n\ge4$ define the spatial and thermal purities
 \begin{equation}\label{eq:purities}
 S(n,b)=\frac{Z_{2n}(b)}{Z_n(b)^2},\qquad T(n,b)=\frac{Z_n(2b)}{Z_n(b)^2}.
@@ -463,7 +493,11 @@ If $n\le L\le2n$ are even, then $T(L,b)\ge\bigl[T(2n,b)S(n,b)^2\bigr]^{L/(2n)}\g
 \end{lemma}
 \begin{proof}
 For a nonnegative list and $0<p\le q$, $\sum a_i^q\le(\sum a_i^p)^{q/p}$. Applied to the spatial eigenvalues,
-$Z_L(b)\le Z_n(b)^{L/n}$ and $Z_L(2b)\ge Z_{2n}(2b)^{L/(2n)}$. Dividing gives the first inequality. The second holds because the bracket lies in $(0,1]$ and the exponent
+$Z_L(b)\le Z_n(b)^{L/n}$ and $Z_L(2b)\ge Z_{2n}(2b)^{L/(2n)}$. Dividing,
+\[
+T(L,b)=\frac{Z_L(2b)}{Z_L(b)^2}\ge\frac{Z_{2n}(2b)^{L/(2n)}}{Z_n(b)^{2L/n}}
+=\Bigl[\frac{Z_{2n}(2b)}{Z_{2n}(b)^2}\cdot\frac{Z_{2n}(b)^2}{Z_n(b)^4}\Bigr]^{L/(2n)}=\bigl[T(2n,b)S(n,b)^2\bigr]^{L/(2n)} .
+\] The second holds because the bracket lies in $(0,1]$ and the exponent
 in $[\tfrac12,1]$.
 \end{proof}
 
@@ -522,6 +556,13 @@ an independent check (Section~\ref{sec:proof}), and the proof of Theorem~\ref{th
 
 We now derive the hypotheses of Theorem~\ref{thm:chain} from short-ring data. Throughout, $I_n,O_n,N_n$ are the sector
 moments of Lemma~\ref{lem:sectors}, at inverse temperature $b_0$ unless indicated.
+
+The argument has four steps. (i) Polynomial filters turn the moments of orders $4$, $6$ and $8$ on rings of $4$, $6$ and
+$8$ rungs into bounds on the individual spatial eigenvalues of each sector (Lemma~\ref{lem:filter}). (ii) These bounds and
+the eighth moments bound all higher moments, at the lengths $k$ and $4k$, by capped masses (Lemma~\ref{lem:capped}).
+(iii) Raising to the power $\rho$ passes from $b_0$ to the colder $b=\rho b_0$. (iv) A trial state on $4k$ rungs forces
+$Z_{4k}(b)>1$, so some spatial weight is large; it is unique and lies in $\iota$, and the bound $R(\theta)$ on all other
+weights bootstraps it close to $1$. Steps (i)--(iv) give the two purities of Theorem~\ref{thm:chain}.
 
 \begin{lemma}[Polynomial filter]\label{lem:filter}
 Let $(\lambda_i)$ be a real list with $\sum\lambda_i^4<\infty$ and moments $M_n=\sum\lambda_i^n$. Let $t>0$,
@@ -585,8 +626,9 @@ belongs to $\iota$. Call it $w_0$.
 \emph{Refinement.} Suppose $w_0\ge\theta$ with $\theta\le\tau$. Let $x$ be the remaining $\iota$-mass, $y$ the
 total mass of the two copies of $o$, and $z'$ that of the three copies of $\nu$. Then $0\le x\le\tau-\theta$,
 $y\ge0$, $x+y\le\tau_0-\theta$, and $0\le z'\le D-\theta-x-y$ (the right side is $\ge D-\tau_0>0$). The squared
-weights other than $w_0$ sum to at most $x^2+y^2/2+z'^2/3$, a convex function of $(x,y)$ on the polygon with
-vertices $\mathcal V_\theta$, so they sum to at most $R(\theta)$. Their fourth powers sum to at most $R(\theta)^2$, so
+weights other than $w_0$ sum to at most $x^2+y^2/2+z'^2/3\le x^2+y^2/2+(D-\theta-x-y)^2/3$, a convex function of $(x,y)$ on
+the polygon $\{(x,y):0\le x\le\tau-\theta,\ y\ge0,\ x+y\le\tau_0-\theta\}$, whose vertices are $\mathcal V_\theta$; so they sum to at
+most $R(\theta)$. Their fourth powers sum to at most $R(\theta)^2$, so
 $w_0^4>1-R(\theta)^2$. Starting from $\theta_1$, induction gives $w_0\ge\theta_M$.
 
 \emph{Purities.} $S(2k,b)=\sum w_i^4/(\sum w_i^2)^2\ge w_0^4/(w_0^2+R(\theta_M))^2\ge(1+R(\theta_M)/\theta_M^2)^{-2}$.
@@ -626,7 +668,8 @@ gives the block matrix elements
 \[
 \langle r',\kappa|H^{\rm u}_n|r,\kappa\rangle=\sqrt{p_r/p_{r'}}\sum_{s}h_{sr}\,e^{i\kappa l_s},
 \]
-the sum over the basis states $s$ with $\langle s|H^{\rm u}_n|r\rangle=h_{sr}\neq0$ and $s=\mathsf T^{l_s}r'$. The blocks over all
+the sum over the basis states $s$ with $\langle s|H^{\rm u}_n|r\rangle=h_{sr}\neq0$ whose orbit representative is $r'$, with
+$l_s$ any integer such that $s=\mathsf T^{l_s}r'$ (when $p_{r'}<n$ the choice does not matter, since $mp_{r'}\equiv0\pmod n$). The blocks over all
 $(S^z,m)$ exhaust the space. The spin flip maps the sector $S^z$ to $-S^z$ and $H^{\rm u}_n(\theta)$ to its complex
 conjugate in the real $S^z$ basis, so the sectors $\pm S^z$ have identical spectra, and we compute only $S^z\ge0$.
 
@@ -690,8 +733,9 @@ agrees (Section~\ref{sec:provenance}). The formula was checked against explicit 
 Take $a=115607/100000$, $b_0=11$, $k=16$ and $\rho=9/5$, so that $n_0=2k=32$ and $\beta=\rho b_0=99/5$.
 
 \paragraph{Trace table.} By Proposition~\ref{prop:spectra}, the nine shifted traces $Z_n(b_0,g)=e^{-b_0an}\Tr e^{-b_0H_n(g)}$
-($n=4,6,8$; $g=1,P_z,C$) are enclosed in intervals of width below $10^{-13}$. We use the slightly coarser table of the
-supplementary certificate and of the Lean theorem. It consists of the enclosures of the second implementation
+($n=4,6,8$; $g=1,P_z,C$) are enclosed in intervals of width below $10^{-13}$. We use instead the slightly coarser table of the
+supplementary certificate and of the Lean theorem, so that one exact rational table is the common input of both
+implementations and of the Lean theorem. It consists of the enclosures of the second implementation
 (Section~\ref{sec:provenance}), of width below $1.1\cdot10^{-7}$, widened by $5\cdot10^{-9}$ and rounded outward to $9$ decimals, and the enclosures of
 both implementations lie inside it. By~\eqref{eq:sector-inversion} (with $P=P_z$ and
 Lemma~\ref{lem:conj} for $C$), the sector moments at $b_0=11$ obey
@@ -745,7 +789,8 @@ S(32,\tfrac{99}5)\ge1-0.01129392,\qquad T(64,\tfrac{99}5)\ge1-0.02109618 .
 \paragraph{Chain.} Take $s_0=0.01129392$, $t_0=0.02109618$, $J=14$, and $s_j,t_j$ for $1\le j\le14$ obtained by
 rounding $f(z(\cdot,\cdot))$ upward to eight significant digits (listed in Appendix~\ref{app:chain}, e.g.\
 $s_1=1.0135048\times10^{-3}$, $t_1=9.9568684\times10^{-4}$, $s_2=4.5868085\times10^{-6}$, $t_2=1.9978962\times10^{-6}$,
-and $s_{14},t_{14}\le\varepsilon=1.4296396\times10^{-20225}$), and $r=17.15473$. All conditions of
+and $s_{14},t_{14}\le\varepsilon=1.4296396\times10^{-20225}$), and $r=17.15473$ (for these $s_j,t_j$ and $\varepsilon$, the largest seven-digit rate allowed by the
+rate conditions of Theorem~\ref{thm:chain}, computed from their closed form and then checked exactly). All conditions of
 Theorem~\ref{thm:chain} were verified in exact rational arithmetic, and again by the Lean kernel. Therefore, for
 every even $L\ge32$, the ground state is unique and $\gamma_L>\log(17.15473)/(99/5)=0.143549\ldots$\qed
 
@@ -768,7 +813,8 @@ $J_\perp=3$, weaker at $J_\perp=\tfrac72$ and $4$, and hold only for $L\ge32$ wh
 
 \paragraph{Open regimes.} Rings with $4\le L<32$ are not covered; they could be treated by direct verified diagonalization
 for small $L$ together with a second seed. Below $J_\perp=1$ the same seed with $8$-rung traces still works at a single coupling
-down to about $J_\perp\approx0.85$ (bounds $0.085$ at $0.9$ and $0.051$ at $0.85$) and fails at $0.75$: the $8$-rung ground energy
+down to about $J_\perp\approx0.85$ (bounds $0.085$ at $0.9$ and $0.051$ at $0.85$, from single-coupling computations that are
+not part of the certificate; \texttt{experiments/below\_one} in the repository) and fails at $0.75$: the $8$-rung ground energy
 per rung then lies too far below the bulk value. Larger rings would be needed to approach the weak-rung regime, where the
 gap closes as $J_\perp\to0$. The transfer and sector constructions of Sections~\ref{sec:transfer}--\ref{sec:sectors} hold for
 every real $J_\perp$, including ferromagnetic rungs $J_\perp<0$. There the ladder is expected to be in the Haldane phase, and
@@ -838,7 +884,13 @@ Arb evaluation as Proposition~\ref{prop:trial}; the interval tables, seeds and c
 file \texttt{ray\_certificate.json} (\texttt{ray/certificate}) collects all $49$ intervals, and \texttt{check\_ray.py}, an independent program written from
 the statements of Section~\ref{sec:ray}, re-verifies all of them from that file in exact rational arithmetic, in under a
 minute. A mutation test confirms that targeted corruptions of the certificate are detected. Independently computed traces
-at interior couplings lie inside the interval tables. [TO DO: second implementation of the ray inputs.]
+at interior couplings lie inside the interval tables.
+
+A second implementation of the ray inputs (\texttt{ray/second}, Python with Arb ball arithmetic, no code shared with the
+Julia pipeline) recomputes the $531$ grid enclosures and the $49$ split trial bounds. Its \texttt{compare} step requires every
+new rigorous ball for $\log\operatorname{Tr}e^{-bH}$ to lie inside the certificate's interval, and every trial ball to lie below the
+certificate's bound. All $531$ enclosures are contained (smallest slack $3.2\cdot10^{-12}$ on the logarithmic scale) and all $49$
+trial bounds hold; nothing is missing. The output is \texttt{ray/second/compare.txt}.
 
 \paragraph{Formal verification in Lean~4.} Five files of the repository, named
 \texttt{HeisenbergLadder}$X$\texttt{.lean} with $X$ one of \texttt{Magic}, \texttt{Sectors}, \texttt{Twisted},
@@ -863,12 +915,16 @@ Section~\ref{sec:model}. For the three twists used here it has the same trace as
 $R_z(\pi)$ are symmetric and Lean proves the equality for $R=R_z(2\pi/3)$. The repository's leaderboard
 record \texttt{Leaderboard.Records.HeisenbergLadder.Jperp\_1} states the seeded form
 $(L_0,r,\beta,n_0,s,t)=(32,\,17.15473,\,99/5,\,32,\,0.01129392,\,0.02109618)$. Only the finite
-numerical content, the nine enclosures and the trial energy, remains outside Lean. A second theorem,
+numerical content, the nine enclosures and the trial energy, remains outside Lean.
+
+\paragraph{The trial state in Lean.} A second theorem,
 \texttt{gap\_of\_table\_and\_trial}, also brings the trial state into Lean. Two rungs are blocked into a cell,
 the ladder becomes a ring of cells with an integer bond, and the energy formula~\eqref{eq:trial-energy} and the
 variational principle are proved. The trial hypothesis is then one inequality between traces of explicit integer
 matrices, built from the tensors multiplied by $2^{12}$ and rounded. It holds in exact integer arithmetic (energy per
-rung $-1.1560845<-a$), checked outside Lean by a short script. Finally, the supplementary Lean code proves both
+rung $-1.1560845<-a$), checked outside Lean by a short script.
+
+\paragraph{The finite inputs in Lean.} The supplementary Lean code also proves both
 finite inputs inside Lean by compiled evaluation (\texttt{native\_decide}): the trial inequality directly, and the trace table
 from nine integer totals of the packed Horner recursion of~\cite{Lu26}, through a kernel-checked reduction and a precompiled copy of
 the evaluator proved equal to the original. The resulting theorem \texttt{ladder\_gap} has no hypotheses; its axioms are the
@@ -920,7 +976,7 @@ t_j&\approx2.1\cdot10^{-2},\,1.0\cdot10^{-3},\,2.0\cdot10^{-6},\,8.0\cdot10^{-12
 \end{aligned}
 \]
 with $\varepsilon\approx1.4\cdot10^{-20225}$. The chain and $r=17.15473$ (the largest seven-digit rate satisfying all
-conditions) were produced by the repository's generator \texttt{lean\_chains.jl}.
+rate conditions for these $s_j,t_j$ and $\varepsilon$) were produced by the repository's generator \texttt{lean\_chains.jl}.
 
 \begin{thebibliography}{99}
 \bibitem{OAI268} OpenAI, \emph{The periodic spin-one Haldane gap}, preprint (September 2026), github.com/openai/math.
@@ -941,7 +997,7 @@ conditions) were produced by the repository's generator \texttt{lean\_chains.jl}
 \bibitem{LVV15} Z.~Landau, U.~Vazirani, T.~Vidick, A polynomial time algorithm for the ground state of one-dimensional gapped local Hamiltonians, Nature Phys.\ \textbf{11} (2015) 566--569.
 \bibitem{ALVV17} I.~Arad, Z.~Landau, U.~Vazirani, T.~Vidick, Rigorous RG algorithms and area laws for low energy eigenstates in 1D, Commun.\ Math.\ Phys.\ \textbf{356} (2017) 65--105.
 \bibitem{Yar06} D.~A.~Yarotsky, Ground states in relatively bounded quantum perturbations of classical lattice systems, Commun.\ Math.\ Phys.\ \textbf{261} (2006) 799--819, doi:10.1007/s00220-005-1456-9.
-\bibitem{Og20} Y.~Ogata, A $\mathbb Z_2$-index of symmetry protected topological phases with time reversal symmetry for quantum spin chains, Commun.\ Math.\ Phys.\ (2020), doi:10.1007/s00220-019-03521-5.
+\bibitem{Og20} Y.~Ogata, A $\mathbb Z_2$-index of symmetry protected topological phases with time reversal symmetry for quantum spin chains, Commun.\ Math.\ Phys.\ \textbf{374} (2020) 705--734, doi:10.1007/s00220-019-03521-5.
 \bibitem{BMNS12} S.~Bachmann, S.~Michalakis, B.~Nachtergaele, R.~Sims, Automorphic equivalence within gapped phases of quantum lattice systems, Commun.\ Math.\ Phys.\ \textbf{309} (2012) 835--871.
 \bibitem{NSY19} B.~Nachtergaele, R.~Sims, A.~Young, Quasi-locality bounds for quantum lattice systems. Part I. Lieb--Robinson bounds, quasi-local maps, and spectral flow automorphisms, J.\ Math.\ Phys.\ \textbf{60} (2019) 061101.
 \bibitem{NSY22} B.~Nachtergaele, R.~Sims, A.~Young, Quasi-locality bounds for quantum lattice systems. Part II. Perturbations of frustration-free spin models with gapped ground states, Ann.\ Henri Poincar\'e \textbf{23} (2022) 393--511.

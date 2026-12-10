@@ -8,7 +8,7 @@ authors:
     orcid: "https://orcid.org/0009-0002-9283-3984"
 version: 2.0.0
 doi: 10.5281/zenodo.24870932
-date-released: 2026-12-05   # TODO at release: set the v2.0.0 date (and the new version DOI if wanted)
+date-released: 2026-12-10   # v2.0.0 (set the new version DOI after the Zenodo release if wanted)
 license: MIT
 repository-code: "https://github.com/timkmecl/heisenberg-ladder-gap"
 keywords:

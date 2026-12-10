@@ -1,8 +1,13 @@
 """LaTeX table of the ε-form intervals (ε = 1/J⊥; gaps of H^ε = H_rung + ε H_leg, i.e. in units of J⊥).
    python3 -I make_table_eps.py out.tex result_A.json result_B.json ..."""
-import json, sys
+import json, sys, math
 from fractions import Fraction as F
 q = lambda s: F(s.replace('//', '/'))
+def up5(x):    # defect bounds: round up to 5 decimals
+    return f"{math.ceil(F(str(x).replace('//', '/')) * 10**5) / 10**5:.5f}"
+def down4(x):  # gap bounds: round down to 4 decimals
+    return f"{math.floor(F(x) * 10**4) / 10**4:.4f}"
+
 rows = []
 for path in sys.argv[2:]:
     for r in json.load(open(path)):
@@ -19,7 +24,7 @@ def lab(x):
     return '0' if x == 0 else (str(x.numerator) if x.denominator == 1 else f"{x.numerator}/{x.denominator}")
 def jlab(e):
     return '\\infty' if e == 0 else f"{float(1/e):.4g}"
-lines = [f"{{[{lab(r[0])},{lab(r[1])}]}} & {{[{jlab(r[1])},{jlab(r[0])}]}} & {lab(r[2])} & {r[3][1]}/{r[3][0]} & {r[4]:.5f} & {r[5]:.5f} & {r[6]:.8g} & {float(r[7]):.4f}\\\\"
+lines = [f"{{[{lab(r[0])},{lab(r[1])}]}} & {{[{jlab(r[1])},{jlab(r[0])}]}} & {lab(r[2])} & {up5(r[4])} & {up5(r[5])} & {r[6]:.8g} & {down4(r[7])}\\\\"
          for r in rows]
 gmin = min(r[-1] for r in rows)
 tex = r"""
@@ -32,8 +37,8 @@ $\R$). The trial state of each interval is optimized at $J=1/\varepsilon_{\rm mi
 $e_{\rm rung}+\varepsilon e_{\rm leg}$. Gaps below are those of $H^\varepsilon$, i.e.\ $\gamma_L(H(J_\perp))/J_\perp$:
 {\small
 \[
-\begin{array}{cccccccc}
-\varepsilon & J_\perp & b_\varepsilon & \rho & 1-S(32,\beta)\le & 1-T(64,\beta)\le & r & \gamma_L(H^\varepsilon)>\\\hline
+\begin{array}{ccccccc}
+\varepsilon & J_\perp & b_\varepsilon & 1-S(32,\beta)\le & 1-T(64,\beta)\le & r & \gamma_L(H^\varepsilon)>\\\hline
 """ + "\n".join(lines) + r"""
 \end{array}
 \]}

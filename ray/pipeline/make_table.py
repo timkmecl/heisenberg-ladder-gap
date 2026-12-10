@@ -1,10 +1,15 @@
 """Build the certificate subsection of ray_section.tex from bridge result files.
    python3 -I make_table.py out.tex grid_1_12_result.json grid_12_3_result.json ..."""
-import json, sys
+import json, sys, math
 from fractions import Fraction as F
 
 def q(s):
     return F(s.replace('//', '/'))
+
+def up5(x):    # defect bounds: round up to 5 decimals
+    return f"{math.ceil(F(str(x).replace('//', '/')) * 10**5) / 10**5:.5f}"
+def down4(x):  # gap bounds: round down to 4 decimals
+    return f"{math.floor(F(x) * 10**4) / 10**4:.4f}"
 
 rows, gaps = [], []
 for path in sys.argv[2:]:
@@ -24,7 +29,7 @@ gmin = min(r[-1] for r in rows)
 def fmt(x):
     return f"{float(x):.4g}"
 
-lines = [f"{{[{fmt(r[0])},{fmt(r[1])}]}} & {r[2][1]}/{r[2][0]} & {r[3]:.5f} & {r[4]:.5f} & {r[5]} & {float(r[6]):.4f}\\\\"
+lines = [f"{{[{fmt(r[0])},{fmt(r[1])}]}} & {up5(r[3])} & {up5(r[4])} & {r[5]} & {down4(r[6])}\\\\"
          for r in rows]
 tex = r"""
 \subsection{Certificate on \texorpdfstring{$[%s,%s]$}{[%s, %s]}}\label{sec:ray-cert}
@@ -39,8 +44,8 @@ Theorem~\ref{thm:chain} (with $J=14$ and eight-digit rounding, as in Section~\re
 bound $\log(r)/\beta$, $\beta=\rho b_0$, are:
 {\small
 \[
-\begin{array}{cccccc}
-\text{interval} & \rho & 1-S(32,\beta)\le & 1-T(64,\beta)\le & r & \gamma_L>\\\hline
+\begin{array}{ccccc}
+\text{interval} & 1-S(32,\beta)\le & 1-T(64,\beta)\le & r & \gamma_L>\\\hline
 """ + "\n".join(lines) + r"""
 \end{array}
 \]}

@@ -1,0 +1,3 @@
+grid enclosures: 531 checked, 0 not contained, 0 missing (spectra not computed); smallest slack 3.24e-12 at ('eps', '0', '7', 4, '1')
+trials: 49 checked, 0 not below the certificate's bounds, 0 missing
+ALL CONTAINED (complete)

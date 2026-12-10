@@ -197,7 +197,7 @@ def spectrum(n, g, K, J, outdir="."):
     for nup in range(2 * n + 1):
         src = nup if nup <= n else 2 * n - nup
         for m in range(n):
-            with np.load(os.path.join(bdir, f"{name}_nup{src}_m{m}.npz")) as d:
+            with np.load(os.path.join(bdir, f"{name}_nup{src}_m{m}.npz")) as d:   # closes the file (Windows)
                 LO.append(d["lo"]); HI.append(d["hi"])
     LO = np.concatenate(LO); HI = np.concatenate(HI)
     assert len(LO) == 4 ** n, (len(LO), 4 ** n)

@@ -14,7 +14,7 @@ we prove:
 > $$\gamma_L>\frac{\log 17.15473}{99/5}>0.1435 .$$
 >
 > **Theorem 1.2 (all J⊥ ≥ 1).** For every J⊥ ≥ 1 and every even L ≥ 32, the ground state is unique and
-> γ_L > 0.1134; moreover γ_L > 0.054 J⊥ for J⊥ ≥ 3.
+> γ_L > max(0.1134, 0.054 J⊥). Equivalently, H_rung + ε H_leg has a gap above 0.054 for every ε ∈ [0, 1].
 >
 > **Corollary 1.3.** The isotropic ladder is in the same gapped phase as decoupled rung singlets (trivial phase),
 > connected to the rung-singlet product state by a symmetric quasi-local automorphism.
@@ -57,6 +57,7 @@ ray/                 Theorem 1.2 (J⊥ ≥ 1)                                   
   pipeline/            the code that produced the certificate, and its inputs (grid traces, trial states)
   second/              second implementation of the inputs (Python + Arb)
   lean/                the Lean library LadderRay (theorem ray_gap)
+experiments/below_one/ single couplings below J⊥ = 1 quoted in the Discussion; not part of any theorem
 LEAN_STATEMENT.md    the Lean theorems and the definitions their statements use, verbatim, with what is trusted
 ```
 
@@ -66,11 +67,12 @@ LEAN_STATEMENT.md    the Lean theorems and the definitions their statements use,
 |---|---|---|
 | Thm 1.1, `gap_of_inputs` (CertifiedGaps) | the deduction from 9 traces + 1 trial energy | the 10 inputs (two implementations agree) |
 | Thm 1.1, `ladder_gap` (`isotropic/lean`) | everything; no hypotheses | 10 compiled evaluations (`native_decide`), i.e. the Lean compiler |
-| Thm 1.2, `ray_gap` (`ray/lean`) | the deduction from 531 grid enclosures + 49 trial bounds | the inputs (Julia pipeline; Python second implementation, see below) |
+| Thm 1.2, `ray_gap` (`ray/lean`) | the deduction from 531 grid enclosures + 49 trial bounds | the inputs (Julia pipeline; reproduced by the Python second implementation, see below) |
 | Cor 1.3 | — | the paper's proof, using published spectral-flow theorems |
 
-**Status of the ray's second implementation:** the n = 4 and n = 6 enclosures, one n = 8 spectrum and 11 of the 49
-trials are done, and all of them are contained in the certificate. The full run is in progress.
+**Status of the ray's second implementation:** complete. All 531 grid enclosures lie inside the certificate's
+intervals (smallest slack 3.2·10⁻¹² on the log scale) and all 49 trial bounds hold; none is missing. The output is
+[`ray/second/compare.txt`](ray/second/compare.txt), ending in `ALL CONTAINED (complete)`.
 
 ## Quick checks
 

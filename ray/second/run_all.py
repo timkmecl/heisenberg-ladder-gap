@@ -147,7 +147,8 @@ def compare(args):
         if not os.path.exists(f):
             missing += 1; continue
         if f not in cache:
-            d = np.load(f); cache = {f: (d["lo"], d["hi"])}
+            with np.load(f) as d:
+                cache = {f: (d["lo"], d["hi"])}
         L = logZ_ball(*cache[f], b)
         ok = arb(lo) <= L.lower() and L.upper() <= arb(hi)
         cnt += 1

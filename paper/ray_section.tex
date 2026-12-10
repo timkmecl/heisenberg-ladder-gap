@@ -21,7 +21,7 @@ so that $\gamma_L(H^\varepsilon)=\varepsilon\,\gamma_L(H(1/\varepsilon))$ and $\
 \begin{theorem}\label{thm:ray}
 For every $J_\perp\ge1$ and every even $L\ge32$ the ground state of $H_L(J_\perp)$ is unique and
 \[
-\gamma_L>0.1134,\qquad\text{and moreover}\qquad \gamma_L>0.0540\,J_\perp\quad\text{if }J_\perp\ge3 .
+\gamma_L>\max\bigl(0.1134,\;0.0540\,J_\perp\bigr).
 \]
 Equivalently, for every $\varepsilon\in[0,1]$ and every even $L\ge32$ the ground state of $H^\varepsilon_L$ is unique and
 $\gamma_L(H^\varepsilon)>\gamma_*:=0.0540$.
@@ -29,7 +29,10 @@ $\gamma_L(H^\varepsilon)>\gamma_*:=0.0540$.
 
 The proof covers $[1,\infty)$ by finitely many closed intervals of couplings and certifies one seed per interval.
 The only new ingredient is a way to enclose the trace table on a whole interval from traces at finitely many
-couplings. It rests on the following convexity.
+couplings. It rests on the following convexity. We use convexity of $\log\Tr e^{-bH}$ rather than of the trace itself
+because the table entries are shifted traces $e^{-b_0a(J)n}\Tr e^{-b_0H_n(g;J)}$ with an affine shift $a(J)$: on the log scale
+the shift is affine, so it does not spoil convexity, and the bounds stay tight although the traces vary over many orders of
+magnitude in $J$.
 
 \subsection{Log-convexity of partition functions in a coupling}
 
@@ -93,7 +96,7 @@ U=\max_{i\in\{0,1\}}\bigl(\varphi^+_i-c\,\alpha(x_i)\bigr),\qquad
 \]
 where $\lambda_-(x)=\varphi_0^-+(\varphi_0^--\varphi_{-1}^+)\frac{x-x_0}{x_0-x_{-1}}$,
 $\lambda_+(x)=\varphi_1^-+(\varphi_1^--\varphi_2^+)\frac{x_1-x}{x_2-x_1}$, and $\mathcal X$ consists of $x_0$, $x_1$ and, if it
-lies in $(x_0,x_1)$, the point where $\lambda_-=\lambda_+$. Then $\Lambda\le\varphi(x)-c\,\alpha(x)\le U$ for all
+lies in $(x_0,x_1)$, the point where $\lambda_-=\lambda_+$ (if $\lambda_-$ and $\lambda_+$ coincide, $\mathcal X=\{x_0,x_1\}$). Then $\Lambda\le\varphi(x)-c\,\alpha(x)\le U$ for all
 $x\in[x_0,x_1]$.
 \end{corollary}
 \begin{proof}
@@ -130,7 +133,8 @@ $Z^-_{n,g}\le e^{-b_0a(J)n}\Tr e^{-b_0H_n(g;J)}\le Z^+_{n,g}$ for all $J\in I$;
 $\langle H^{\rm rung}_{64}\rangle_\psi\le64e_{\rm rung}$, and $e_{\rm leg}+Je_{\rm rung}<-a(J)$ for $J\in\{J_0,J_1\}$;
 \item[(iii)] the data of Proposition~\ref{prop:seed} (filters as in Lemma~\ref{lem:filter-gen}, masses, $D,E,\tau,\tau_0$, the sequence $\theta_i$), computed
 from the table as in Section~\ref{sec:proof}, satisfy hypotheses (a), (b), (d) there with $k=16$, and the resulting
-$(s_0,t_0)$, with $\beta=\rho b_0$ and some $J',\varepsilon,r$, satisfy the hypotheses of Theorem~\ref{thm:chain}.
+$(s_0,t_0)$, with $\beta=\rho b_0$ and some $J',\eta,r$, satisfy the hypotheses of Theorem~\ref{thm:chain} (with chain
+length $J'$ and tail bound $\eta$, written $J$ and $\varepsilon$ there).
 \end{enumerate}
 Then for every $J\in I$ and every even $L\ge32$, the ground state of $H_L(J)$ is unique and $\gamma_L(J)>\log(r)/\beta$.
 \end{proposition}
@@ -169,59 +173,62 @@ first of them, $[0,\tfrac1{50}]$, uses the secant neighbour $\varepsilon=-\tfrac
 all of $\R$, and Proposition~\ref{prop:interval-seed} is applied only for $\varepsilon>0$). On each interval
 Proposition~\ref{prop:interval-seed}, respectively Remark~\ref{rem:eps-scaling}, applies, with all hypotheses checked
 in exact rational arithmetic. The $J$-form intervals give $\gamma_L>0.11347$ on $[1,3]$; the $\varepsilon$-form intervals
-give $\gamma_L(H^\varepsilon)>0.05408$ on $(0,\tfrac13]$, i.e.\ $\gamma_L>0.05408\,J_\perp\ge0.162$ for $J_\perp\ge3$. For the
-normalized statement, the $J$-form intervals give $\gamma_L(H^\varepsilon)=\gamma_L/J_\perp>0.0562$ on
-$\varepsilon\in[\tfrac13,1]$ (the minimum over intervals of the gap bound divided by the right end).
+give $\gamma_L(H^\varepsilon)>0.05408$ on $(0,\tfrac13]$, i.e.\ $\gamma_L>0.05408\,J_\perp\ge0.162$ for $J_\perp\ge3$. On $[1,3]$
+the bound $0.0540\,J_\perp$ does not follow from $0.1134$ alone; it follows from the interval bounds, since the minimum over
+the $J$-form intervals of the gap bound divided by the right end of the interval is $0.0563$. Hence
+$\gamma_L>0.0540\,J_\perp$ for all $J_\perp\ge1$, which is the statement for $H^\varepsilon$, $\varepsilon\in(0,1]$.
 \end{proof}
 
 
 \subsection{The certificate}\label{sec:ray-cert}
-Grid couplings $J_i$ as listed (each interval's neighbours serve for the secants of
-Lemma~\ref{lem:secant}), $b_0=11$, $k=16$; the traces $\varphi_{n,g}(J_i)$ are enclosed as in
-Proposition~\ref{prop:spectra}, with the moment check generalized to $\Tr H_n(g;J)^2=(2+J^2)\,3n\,4^n/16$. For each
+The grid couplings $J_i$ are the endpoints of the intervals listed below, together with the two outer secant
+neighbours $J_{-1}=\tfrac{49}{50}$ and $J_{34}=\tfrac{25}{8}$ (each interval uses its two neighbouring grid points for the
+secants of Lemma~\ref{lem:secant}). We take $b_0=11$, $k=16$ and $\rho=2$ throughout. The traces $\varphi_{n,g}(J_i)$ are
+enclosed as in Proposition~\ref{prop:spectra}, with the moment check generalized to $\Tr H_n(g;J)^2=(2+J^2)\,3n\,4^n/16$. For each
 interval a separate $\chi=32$ trial state is obtained by iTEBD at its midpoint; its leg and rung energies on $64$ rungs are
 enclosed in 128-bit ball arithmetic, and $a(J)=-(e_{\rm leg}+Je_{\rm rung})-1.5\cdot10^{-5}$ (coefficients rounded to
 rationals). Corollary~\ref{cor:interval-table} gives the nine table entries, the filters are re-optimized per interval, and
 every hypothesis of Proposition~\ref{prop:interval-seed} is checked in exact rational arithmetic, including those of
-Theorem~\ref{thm:chain} (with $J=14$ and eight-digit rounding, as in Section~\ref{sec:proof}). The rate $r$ and the
-bound $\log(r)/\beta$, $\beta=\rho b_0$, are:
+Theorem~\ref{thm:chain} (with chain length $J'=14$ and eight-digit rounding, as in Section~\ref{sec:proof}). The
+table lists the defect bounds (rounded up), the rate $r$, and the gap bound $\log(r)/\beta$, $\beta=\rho b_0=22$ (rounded
+down):
 {\small
 \[
-\begin{array}{cccccc}
-\text{interval} & \rho & 1-S(32,\beta)\le & 1-T(64,\beta)\le & r & \gamma_L>\\\hline
-{[1,1.02]} & 2/1 & 0.01963 & 0.02618 & 12.138764 & 0.1135\\
-{[1.02,1.04]} & 2/1 & 0.01573 & 0.02194 & 14.904482 & 0.1228\\
-{[1.04,1.06]} & 2/1 & 0.01260 & 0.01836 & 18.271685 & 0.1321\\
-{[1.06,1.08]} & 2/1 & 0.01010 & 0.01534 & 22.359865 & 0.1412\\
-{[1.08,1.1]} & 2/1 & 0.00814 & 0.01304 & 26.920947 & 0.1497\\
-{[1.1,1.12]} & 2/1 & 0.00658 & 0.01114 & 32.219458 & 0.1578\\
-{[1.12,1.14]} & 2/1 & 0.00530 & 0.00940 & 38.893871 & 0.1664\\
-{[1.14,1.16]} & 2/1 & 0.00431 & 0.00815 & 45.798153 & 0.1738\\
-{[1.16,1.18]} & 2/1 & 0.00350 & 0.00699 & 54.302024 & 0.1816\\
-{[1.18,1.2]} & 2/1 & 0.00286 & 0.00607 & 63.60224 & 0.1888\\
-{[1.2,1.25]} & 2/1 & 0.00782 & 0.02503 & 16.015297 & 0.1261\\
-{[1.25,1.3]} & 2/1 & 0.00593 & 0.01975 & 20.623187 & 0.1376\\
-{[1.3,1.35]} & 2/1 & 0.00457 & 0.01591 & 25.949332 & 0.1480\\
-{[1.35,1.4]} & 2/1 & 0.00362 & 0.01304 & 31.952875 & 0.1575\\
-{[1.4,1.45]} & 2/1 & 0.00294 & 0.01087 & 38.628118 & 0.1661\\
-{[1.45,1.5]} & 2/1 & 0.00243 & 0.00918 & 45.974517 & 0.1740\\
-{[1.5,1.55]} & 2/1 & 0.00204 & 0.00785 & 53.999518 & 0.1813\\
-{[1.55,1.6]} & 2/1 & 0.00174 & 0.00678 & 62.71735 & 0.1881\\
-{[1.6,1.65]} & 2/1 & 0.00151 & 0.00591 & 72.148323 & 0.1945\\
-{[1.65,1.7]} & 2/1 & 0.00132 & 0.00519 & 82.294347 & 0.2005\\
-{[1.7,1.775]} & 2/1 & 0.00397 & 0.01596 & 26.279811 & 0.1486\\
-{[1.775,1.85]} & 2/1 & 0.00330 & 0.01330 & 31.699603 & 0.1571\\
-{[1.85,1.925]} & 2/1 & 0.00277 & 0.01116 & 37.927215 & 0.1653\\
-{[1.925,2]} & 2/1 & 0.00234 & 0.00943 & 45.024836 & 0.1731\\
-{[2,2.1]} & 2/1 & 0.00519 & 0.02114 & 19.66303 & 0.1354\\
-{[2.1,2.2]} & 2/1 & 0.00417 & 0.01696 & 24.704281 & 0.1458\\
-{[2.2,2.3]} & 2/1 & 0.00337 & 0.01372 & 30.720858 & 0.1557\\
-{[2.3,2.4]} & 2/1 & 0.00275 & 0.01120 & 37.824429 & 0.1651\\
-{[2.4,2.5]} & 2/1 & 0.00227 & 0.00922 & 46.122668 & 0.1742\\
-{[2.5,2.625]} & 2/1 & 0.00398 & 0.01626 & 25.817676 & 0.1478\\
-{[2.625,2.75]} & 2/1 & 0.00315 & 0.01283 & 32.926393 & 0.1588\\
-{[2.75,2.875]} & 2/1 & 0.00252 & 0.01025 & 41.410613 & 0.1693\\
-{[2.875,3]} & 2/1 & 0.00204 & 0.00830 & 51.344723 & 0.1790\\
+\begin{array}{ccccc}
+\text{interval} & 1-S(32,\beta)\le & 1-T(64,\beta)\le & r & \gamma_L>\\\hline
+{[1,1.02]} & 0.01963 & 0.02618 & 12.138764 & 0.1134\\
+{[1.02,1.04]} & 0.01574 & 0.02195 & 14.904482 & 0.1228\\
+{[1.04,1.06]} & 0.01261 & 0.01836 & 18.271685 & 0.1320\\
+{[1.06,1.08]} & 0.01010 & 0.01535 & 22.359865 & 0.1412\\
+{[1.08,1.1]} & 0.00815 & 0.01305 & 26.920947 & 0.1496\\
+{[1.1,1.12]} & 0.00659 & 0.01115 & 32.219458 & 0.1578\\
+{[1.12,1.14]} & 0.00530 & 0.00940 & 38.893871 & 0.1664\\
+{[1.14,1.16]} & 0.00432 & 0.00815 & 45.798153 & 0.1738\\
+{[1.16,1.18]} & 0.00351 & 0.00699 & 54.302024 & 0.1815\\
+{[1.18,1.2]} & 0.00287 & 0.00607 & 63.60224 & 0.1887\\
+{[1.2,1.25]} & 0.00783 & 0.02504 & 16.015297 & 0.1260\\
+{[1.25,1.3]} & 0.00594 & 0.01976 & 20.623187 & 0.1375\\
+{[1.3,1.35]} & 0.00458 & 0.01591 & 25.949332 & 0.1480\\
+{[1.35,1.4]} & 0.00363 & 0.01305 & 31.952875 & 0.1574\\
+{[1.4,1.45]} & 0.00294 & 0.01087 & 38.628118 & 0.1660\\
+{[1.45,1.5]} & 0.00243 & 0.00919 & 45.974517 & 0.1740\\
+{[1.5,1.55]} & 0.00205 & 0.00785 & 53.999518 & 0.1813\\
+{[1.55,1.6]} & 0.00175 & 0.00678 & 62.71735 & 0.1881\\
+{[1.6,1.65]} & 0.00151 & 0.00591 & 72.148323 & 0.1944\\
+{[1.65,1.7]} & 0.00132 & 0.00519 & 82.294347 & 0.2004\\
+{[1.7,1.775]} & 0.00397 & 0.01596 & 26.279811 & 0.1485\\
+{[1.775,1.85]} & 0.00331 & 0.01330 & 31.699603 & 0.1571\\
+{[1.85,1.925]} & 0.00277 & 0.01117 & 37.927215 & 0.1652\\
+{[1.925,2]} & 0.00234 & 0.00944 & 45.024836 & 0.1730\\
+{[2,2.1]} & 0.00520 & 0.02114 & 19.66303 & 0.1353\\
+{[2.1,2.2]} & 0.00418 & 0.01697 & 24.704281 & 0.1457\\
+{[2.2,2.3]} & 0.00338 & 0.01373 & 30.720858 & 0.1556\\
+{[2.3,2.4]} & 0.00276 & 0.01121 & 37.824429 & 0.1651\\
+{[2.4,2.5]} & 0.00227 & 0.00922 & 46.122668 & 0.1741\\
+{[2.5,2.625]} & 0.00399 & 0.01626 & 25.817676 & 0.1477\\
+{[2.625,2.75]} & 0.00315 & 0.01283 & 32.926393 & 0.1588\\
+{[2.75,2.875]} & 0.00252 & 0.01025 & 41.410613 & 0.1692\\
+{[2.875,3]} & 0.00204 & 0.00830 & 51.344723 & 0.1790\\
 \end{array}
 \]}
 Hence for every $J_\perp\in[1,3]$ and every even $L\ge32$ the ground state of $H_L(J_\perp)$ is unique and
@@ -233,28 +240,29 @@ with Remark~\ref{rem:eps-scaling}: traces of $H^\varepsilon_n(g)=H^{\rm rung}_n+
 (leg coupling $\varepsilon$, rung coupling $1$; the moment check reads $\Tr(H^\varepsilon_n)^2=(1+2\varepsilon^2)\,3n\,4^n/16$), on the
 grids $\varepsilon\in\{\tfrac{8}{45},\dots,\tfrac{16}{45}\}$ with $b_\varepsilon=11$ and $\varepsilon\in\{-\tfrac1{50},0,\dots,\tfrac{11}{50}\}$ with
 $b_\varepsilon=7$ (the points outside $[0,\tfrac13]$ only enter as secant neighbours; Lemma~\ref{lem:logconvex} holds on all of
-$\R$). The trial state of each interval is optimized at $J=1/\varepsilon_{\rm mid}$, and its energy per rung for $H^\varepsilon$ is
-$e_{\rm rung}+\varepsilon e_{\rm leg}$. Gaps below are those of $H^\varepsilon$, i.e.\ $\gamma_L(H(J_\perp))/J_\perp$:
+$\R$; the coupling $\varepsilon=\tfrac15$ is a grid point of both grids, at the two temperatures). The trial state of each interval is optimized at $J=1/\varepsilon_{\rm mid}$, and its energy per rung for $H^\varepsilon$ is
+$e_{\rm rung}+\varepsilon e_{\rm leg}$. Again $\rho=2$, so $\beta=2b_\varepsilon$; defect bounds are rounded up and gap bounds down.
+Gaps below are those of $H^\varepsilon$, i.e.\ $\gamma_L(H(J_\perp))/J_\perp$:
 {\small
 \[
-\begin{array}{cccccccc}
-\varepsilon & J_\perp & b_\varepsilon & \rho & 1-S(32,\beta)\le & 1-T(64,\beta)\le & r & \gamma_L(H^\varepsilon)>\\\hline
-{[0,1/50]} & {[50,\infty]} & 7 & 2/1 & 0.02161 & 0.09055 & 3.8973056 & 0.0972\\
-{[1/50,1/25]} & {[25,50]} & 7 & 2/1 & 0.02204 & 0.09236 & 3.8000835 & 0.0954\\
-{[1/25,3/50]} & {[16.67,25]} & 7 & 2/1 & 0.02269 & 0.09506 & 3.6618829 & 0.0927\\
-{[3/50,2/25]} & {[12.5,16.67]} & 7 & 2/1 & 0.02356 & 0.09864 & 3.4895076 & 0.0893\\
-{[2/25,1/10]} & {[10,12.5]} & 7 & 2/1 & 0.02464 & 0.10311 & 3.290455 & 0.0851\\
-{[1/10,3/25]} & {[8.333,10]} & 7 & 2/1 & 0.02594 & 0.10846 & 3.0722645 & 0.0802\\
-{[3/25,7/50]} & {[7.143,8.333]} & 7 & 2/1 & 0.02745 & 0.11468 & 2.8419517 & 0.0746\\
-{[7/50,4/25]} & {[6.25,7.143]} & 7 & 2/1 & 0.02918 & 0.12177 & 2.6055746 & 0.0684\\
-{[4/25,9/50]} & {[5.556,6.25]} & 7 & 2/1 & 0.03113 & 0.12969 & 2.3679124 & 0.0616\\
-{[9/50,1/5]} & {[5,5.556]} & 7 & 2/1 & 0.03328 & 0.13841 & 2.1322188 & 0.0541\\
-{[1/5,2/9]} & {[4.5,5]} & 11 & 2/1 & 0.00175 & 0.00712 & 59.977395 & 0.1861\\
-{[2/9,11/45]} & {[4.091,4.5]} & 11 & 2/1 & 0.00181 & 0.00739 & 57.715334 & 0.1843\\
-{[11/45,4/15]} & {[3.75,4.091]} & 11 & 2/1 & 0.00188 & 0.00766 & 55.700255 & 0.1827\\
-{[4/15,13/45]} & {[3.462,3.75]} & 11 & 2/1 & 0.00194 & 0.00791 & 53.91889 & 0.1812\\
-{[13/45,14/45]} & {[3.214,3.462]} & 11 & 2/1 & 0.00199 & 0.00814 & 52.35645 & 0.1799\\
-{[14/45,1/3]} & {[3,3.214]} & 11 & 2/1 & 0.00205 & 0.00835 & 50.996978 & 0.1787\\
+\begin{array}{ccccccc}
+\varepsilon & J_\perp & b_\varepsilon & 1-S(32,\beta)\le & 1-T(64,\beta)\le & r & \gamma_L(H^\varepsilon)>\\\hline
+{[0,1/50]} & {[50,\infty]} & 7 & 0.02161 & 0.09055 & 3.8973056 & 0.0971\\
+{[1/50,1/25]} & {[25,50]} & 7 & 0.02205 & 0.09237 & 3.8000835 & 0.0953\\
+{[1/25,3/50]} & {[16.67,25]} & 7 & 0.02270 & 0.09506 & 3.6618829 & 0.0927\\
+{[3/50,2/25]} & {[12.5,16.67]} & 7 & 0.02356 & 0.09865 & 3.4895076 & 0.0892\\
+{[2/25,1/10]} & {[10,12.5]} & 7 & 0.02464 & 0.10311 & 3.290455 & 0.0850\\
+{[1/10,3/25]} & {[8.333,10]} & 7 & 0.02594 & 0.10846 & 3.0722645 & 0.0801\\
+{[3/25,7/50]} & {[7.143,8.333]} & 7 & 0.02745 & 0.11469 & 2.8419517 & 0.0746\\
+{[7/50,4/25]} & {[6.25,7.143]} & 7 & 0.02919 & 0.12177 & 2.6055746 & 0.0684\\
+{[4/25,9/50]} & {[5.556,6.25]} & 7 & 0.03113 & 0.12969 & 2.3679124 & 0.0615\\
+{[9/50,1/5]} & {[5,5.556]} & 7 & 0.03328 & 0.13842 & 2.1322188 & 0.0540\\
+{[1/5,2/9]} & {[4.5,5]} & 11 & 0.00175 & 0.00712 & 59.977395 & 0.1860\\
+{[2/9,11/45]} & {[4.091,4.5]} & 11 & 0.00182 & 0.00740 & 57.715334 & 0.1843\\
+{[11/45,4/15]} & {[3.75,4.091]} & 11 & 0.00188 & 0.00766 & 55.700255 & 0.1827\\
+{[4/15,13/45]} & {[3.462,3.75]} & 11 & 0.00194 & 0.00791 & 53.91889 & 0.1812\\
+{[13/45,14/45]} & {[3.214,3.462]} & 11 & 0.00200 & 0.00815 & 52.35645 & 0.1799\\
+{[14/45,1/3]} & {[3,3.214]} & 11 & 0.00205 & 0.00836 & 50.996978 & 0.1787\\
 \end{array}
 \]}
 Hence for every $\varepsilon\in(0,\tfrac13]$ and every even $L\ge32$, $H^\varepsilon_L$ has a unique ground state and
@@ -273,7 +281,7 @@ without holes. Its trusted inputs are the grid enclosures and the trial bounds. 
 
 \begin{remark}[Comparison with~\cite{Lu26}]\label{rem:lu}
 Lu's certificates hold at five couplings, for all even $L\ge4$. At $J_\perp=163069/65536\approx2.488$ and $J_\perp=\tfrac52$ they give
-$\gamma_L>0.0015$ and $0.042$, against $0.174$ and $0.148$ from the intervals above (for $L\ge32$); at $J_\perp=3$ they give
+$\gamma_L>0.0015$ and $0.042$, against $0.174$ at both from the interval $[2.4,2.5]$ above (for $L\ge32$); at $J_\perp=3$ they give
 $0.454$ against $0.536$ (the $\varepsilon$-form interval containing $\varepsilon=\tfrac13$). At $J_\perp=\tfrac72$ and $4$ his point bounds ($0.779$ and
 $1.102$) exceed ours ($\approx0.63$ and $0.73$): a single seed shape on a whole interval gives a nearly constant gap of
 $H^\varepsilon$, i.e.\ a bound linear in $J_\perp$. The intervals are designed for continuous coverage, not for the best
@@ -313,6 +321,11 @@ In particular the limit state of the isotropic ladder ($\varepsilon=1$) is in th
 product state, along a path of Hamiltonians with all these symmetries: it lies in the trivial symmetry-protected phase.
 \end{corollary}
 \begin{proof}
+The uniform gap is proved on periodic rings, while the infinite-volume spectral flow of~\cite{NSY19} is built from finite
+volumes of a fixed interaction on $\Gamma$, such as open ladders. Step~1 applies the gap on rings, Step~2 constructs the
+limit flow from open ladders without using any gap, and Step~3 shows that the two flows agree in the limit, because their
+generators differ only near the seam.
+
 Fix $\gamma=\gamma_*/2$ with $\gamma_*=0.0540$ from Theorem~\ref{thm:ray}, and let $W_\gamma$ be the weight
 of~\cite[Thm.~6.3]{NSY19}. For the ring and for the open ladder, let $D_n(s)=\int W_\gamma(t)\,\tau^{(n),s}_t(\partial_sH^s_{2n})\,dt$ and
 $D^{\rm o}_n(s)=\int W_\gamma(t)\,\tau^{{\rm o},s}_t(\partial_sH^{s,\rm o}_{\Lambda_n})\,dt$ be the finite-volume generators~\cite[(6.14)]{NSY19},
@@ -342,24 +355,31 @@ where $\alpha^{\rm o,(n)}_{s,\varepsilon}$ is the open flow from $s$ to $\vareps
 the error decays faster than any power of $n$, while $\|D_n\|+\|D^{\rm o}_n\|=O(n)$. Split $D_n-D^{\rm o}_n$ into bond terms and the time
 integral into $|t|\le c_0n$ and $|t|>c_0n$, with $c_0v<\tfrac18$. The tail contributes $O(n)\int_{|t|>c_0n}|W_\gamma|\to0$, since $W_\gamma$
 decays faster than any power. For $|t|\le c_0n$: a bond at distance at least $n/4$ from the seam contributes
-$\|\tau^{(n),s}_t(h_b)-\tau^{{\rm o},s}_t(h_b)\|=O(e^{-an/8})$ by the first estimate; a bond within $n/4$ of the seam, and the seam term
-$\partial_s(s\,h_n)=h_n$ itself, lies at distance at least $n/4$ from the support of $B_n(s)$, and
+$\|\tau^{(n),s}_t(h_b)-\tau^{{\rm o},s}_t(h_b)\|=O(e^{-an/8})$ by the first estimate. A bond within $n/4$ of the seam, and the
+seam term $\partial_s(s\,h_n)=h_n$ itself, lie at distance at least $n/4-1$ from the support of $B_n(s)$, and
 $\|[\tau^{(n),s}_t(h_b),B_n]\|\le\|[h_b,\tau^{{\rm o},s}_{-t}(B_n)]\|+2\|h_b\|\,\|\tau^{(n),s}_{-t}(B_n)-\tau^{{\rm o},s}_{-t}(B_n)\|=O(n\,e^{-an/8})$ by
 the Lieb--Robinson bound and the first estimate (the support of $B_n$ is at distance at least $n/2$ from the seam), and likewise
 for $\tau^{\rm o}$. Summing over the $O(n)$ bonds, $\|\alpha^{(n)}_\varepsilon(A)-\alpha^{\rm o,(n)}_\varepsilon(A)\|\to0$, so
 $\alpha^{(n)}_\varepsilon\to\alpha_\varepsilon$ strongly.
 
-\emph{Conclusions.} (1): $\omega^{(n)}_0$ agrees with the product state $\omega_0$ on $\mathcal A_{\Lambda_n}$, so Step 1 and
-Lemma~7.5 of~\cite{NSY19} give $\omega^{(n)}_\varepsilon\to\omega_0\circ\alpha_\varepsilon$. (2): for local $A$ and $n$ large,
+\emph{Conclusions.} (1): $\omega^{(n)}_0$ is the restriction of the product state $\omega_0$ to $\mathcal A_{\Lambda_n}$, and
+$\alpha^{(n)}_\varepsilon$ maps $\mathcal A_{\Lambda_n}$ to itself. For local $A$ and $n$ large, Step~1 gives
+$|\omega^{(n)}_\varepsilon(A)-\omega_0(\alpha_\varepsilon(A))|=|\omega_0(\alpha^{(n)}_\varepsilon(A))-\omega_0(\alpha_\varepsilon(A))|\le
+\|\alpha^{(n)}_\varepsilon(A)-\alpha_\varepsilon(A)\|\to0$ by Steps~2 and~3. Local observables are dense and all these maps have norm at most
+$1$, so $\omega^{(n)}_\varepsilon\to\omega_0\circ\alpha_\varepsilon$ weak-$*$ (cf.\ Lemma~7.5 of~\cite{NSY19}). (2): for local $A$ and $n$ large,
 $[H^\varepsilon_{2n},A]=\delta_\varepsilon(A)$, and the finite-volume gap gives
 $\omega^{(n)}_\varepsilon(A^*[H^\varepsilon_{2n},A])\ge\gamma_*\,\omega^{(n)}_\varepsilon(A^*A)$ whenever $\omega^{(n)}_\varepsilon(A)=0$; applying this to
 $A-\omega^{(n)}_\varepsilon(A)$ and letting $n\to\infty$ gives $\omega_\varepsilon(A^*\delta_\varepsilon(A))\ge\gamma_*\,\omega_\varepsilon(A^*A)$ for local $A$
-with $\omega_\varepsilon(A)=0$, which implies (2)~\cite[(7.8)]{NSY22}. (3): the on-site $SU(2)$ action, the leg exchange and time reversal
-leave every open ladder and its generator invariant, so they commute with every $\alpha^{\rm o,(n)}_\varepsilon$ (for time reversal,
-an anti-automorphism, by the argument of~\cite[Sec.~7.2]{NSY19}), hence with the limit. Translations and the reflection are
+with $\omega_\varepsilon(A)=0$. Moreover $\omega_\varepsilon(\delta_\varepsilon(B))=\lim_n\omega^{(n)}_\varepsilon([H^\varepsilon_{2n},B])=0$ for
+every local $B$, so applying this inequality to $B-\omega_\varepsilon(B)\mathbf 1$ gives $\omega_\varepsilon(B^*\delta_\varepsilon(B))\ge0$: $\omega_\varepsilon$
+is a ground state of $\Phi^\varepsilon$, and~\cite[(7.8)]{NSY22} gives (2). (3): the on-site $SU(2)$ action and the leg exchange
+leave every open ladder invariant, so they commute with its generator $D^{\rm o}_n(s)$ and with every $\alpha^{\rm o,(n)}_\varepsilon$, hence
+with the limit. Time reversal $\Theta$ is an antilinear automorphism that also leaves every open ladder invariant; since it
+reverses the Heisenberg dynamics and the weight $W_\gamma$ is odd, $\Theta(D^{\rm o}_n(s))=-D^{\rm o}_n(s)$, so $\Theta(iD^{\rm o}_n(s))=iD^{\rm o}_n(s)$
+and $\Theta$ commutes with every $\alpha^{\rm o,(n)}_\varepsilon$~\cite[Sec.~7.2]{NSY19}, hence with the limit. Translations and the reflection are
 exact symmetries of every ring, so they commute with $\alpha^{(n)}_\varepsilon$. For such a map $T$ (with ring version $T_n$) and local
 $A$: $T_nA=TA$ for $n$ large, $\alpha^{(n)}_\varepsilon\to\alpha_\varepsilon$ in norm on local observables (Steps 2, 3), and
-$\alpha_\varepsilon(A)$ is approximated in norm by local observables $B$ (Cor.~6.15 of~\cite{NSY19}), on which $T_nB=TB$ for $n$ large;
+$\alpha_\varepsilon(A)$, like every element of $\mathcal A$, is a norm limit of local observables $B$, on which $T_nB=TB$ for $n$ large;
 hence $T(\alpha_\varepsilon(A))=\lim T_n(\alpha^{(n)}_\varepsilon(A))=\lim\alpha^{(n)}_\varepsilon(T_nA)=\alpha_\varepsilon(TA)$.
 \end{proof}
 
@@ -371,12 +391,3 @@ on the fixed metric space $\Gamma$. Ogata's framework~\cite[Def.~3.4, Sec.~5]{Og
 unique infinite-volume ground state for every $s$ (Condition~B, item~5), which we do not prove.
 \end{remark}
 
-% ----------------------------------------------------------------------------------------
-% (Og20 added to the main bibliography.) New bibliography entries:
-% \bibitem{BMNS12} S.~Bachmann, S.~Michalakis, B.~Nachtergaele, R.~Sims, Automorphic equivalence within gapped phases of
-%   quantum lattice systems, Commun.\ Math.\ Phys.\ \textbf{309} (2012) 835--871.
-% \bibitem{NSY19} B.~Nachtergaele, R.~Sims, A.~Young, Quasi-locality bounds for quantum lattice systems. Part I.
-%   Lieb--Robinson bounds, quasi-local maps, and spectral flow automorphisms, J.\ Math.\ Phys.\ \textbf{60} (2019) 061101.
-% \bibitem{NSY22} B.~Nachtergaele, R.~Sims, A.~Young, Quasi-locality bounds for quantum lattice systems. Part II.
-%   Perturbations of frustration-free spin models with gapped ground states, Ann.\ Henri Poincar\'e \textbf{23} (2022) 393--511.
-% ----------------------------------------------------------------------------------------

@@ -44,6 +44,13 @@ So the full run is about 75–85 core-hours, nearly all of it the n = 8 spectra.
 32 GB, use `--jobs 6` or `--jobs 7` (memory: about 2.8 GB per process). Expect roughly 12–15 hours. The run
 can be stopped and restarted at any time. A spectrum resumes from its finished blocks (`results/blocks/`).
 
+**Result of the full run (10 Dec 2026).** The run used 6 jobs on a Windows laptop and took about 17.5 hours of computing
+(about 105 core-hours). A batch of six 8-rung spectra took about 36 minutes (about 10 spectra per hour), and the last
+38 trials about 20 minutes. `compare` printed
+`ALL CONTAINED (complete)`: 531 enclosures checked, none not contained, none missing, smallest slack 3.24·10⁻¹² on the
+log scale; 49 trial bounds checked, all below the certificate's bounds. The output is in `compare.txt`. The
+`results/` folder (about 200 MB) is not published.
+
 `--max-n 6` restricts both `run` and `compare` to n ≤ 6. `--trials-only` and `--spectra-only` split the
 work.
 

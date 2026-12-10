@@ -1,7 +1,9 @@
 # All rung couplings J⊥ ≥ 1 (Theorem 1.2, Section 9 of the paper)
 
-> For every J⊥ ≥ 1 and every even L ≥ 32, the ground state of H_L(J⊥) is unique, γ_L > 0.1134, and
-> γ_L > 0.054 J⊥ for J⊥ ≥ 3. Equivalently, H_rung + ε H_leg has a gap above 0.054 for every ε ∈ [0, 1].
+> For every J⊥ ≥ 1 and every even L ≥ 32, the ground state of H_L(J⊥) is unique and γ_L > max(0.1134, 0.054 J⊥).
+> Equivalently, H_rung + ε H_leg has a gap above 0.054 for every ε ∈ [0, 1]. (The Lean theorem `ray_gap` states the
+> weaker 0.1134 for all J⊥ ≥ 1 and 0.054 J⊥ for J⊥ ≥ 3; on [1, 3] the bound 0.054 J⊥ comes from the per-interval
+> bounds, whose minimum of γ/J⊥ is 0.0563.)
 > Corollary: the isotropic ladder is in the rung-singlet (trivial) gapped phase.
 
 The J⊥ = 1 seed is run on 49 closed coupling intervals: 33 in the J form `H_leg + J H_rung` on J ∈ [1, 3], and
@@ -39,7 +41,8 @@ python3 -I mutate_test.py ray_certificate.json                     # every corru
 
 `check_ray.py` was written from the statements of Section 9, not from the pipeline. Its trusted inputs are the 531
 grid enclosures and the 49 trial bounds stored in the certificate:
-* `second/` recomputes those inputs independently (about 80 core-hours, mostly 8-rung spectra);
+* `second/` recomputes those inputs independently (about 80 core-hours, mostly 8-rung spectra). The full run is
+  done: all 531 enclosures and all 49 trial bounds agree, `second/compare.txt` ends in `ALL CONTAINED (complete)`;
 * `lean/` proves in Lean the whole deduction from them to the theorem (standard axioms; about 3 minutes).
 
 Certificate v2 (09 Dec 2026) is v1 with every interval-table entry widened outward by a relative 10⁻¹² and the
