@@ -1,0 +1,62 @@
+{
+ "mode": "eps",
+ "b": "7",
+ "margin": "3/200000",
+ "J": [
+  "-1/50",
+  "0",
+  "1/50",
+  "1/25",
+  "3/50",
+  "2/25",
+  "1/10",
+  "3/25",
+  "7/50",
+  "4/25",
+  "9/50",
+  "1/5",
+  "11/50"
+ ],
+ "intervals": [
+  {
+   "Ji": "0",
+   "trial": "out/trialcert_E1_100.json"
+  },
+  {
+   "Ji": "1/50",
+   "trial": "out/trialcert_E3_100.json"
+  },
+  {
+   "Ji": "1/25",
+   "trial": "out/trialcert_E1_20.json"
+  },
+  {
+   "Ji": "3/50",
+   "trial": "out/trialcert_E7_100.json"
+  },
+  {
+   "Ji": "2/25",
+   "trial": "out/trialcert_E9_100.json"
+  },
+  {
+   "Ji": "1/10",
+   "trial": "out/trialcert_E11_100.json"
+  },
+  {
+   "Ji": "3/25",
+   "trial": "out/trialcert_E13_100.json"
+  },
+  {
+   "Ji": "7/50",
+   "trial": "out/trialcert_E3_20.json"
+  },
+  {
+   "Ji": "4/25",
+   "trial": "out/trialcert_E17_100.json"
+  },
+  {
+   "Ji": "9/50",
+   "trial": "out/trialcert_E19_100.json"
+  }
+ ]
+}

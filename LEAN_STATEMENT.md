@@ -1,6 +1,8 @@
 # What the Lean proof says: verbatim, for checking
 
-Everything below is copied from the Lean files of CertifiedGaps with the patch in [`certifiedgaps/patches/`](certifiedgaps/patches/) applied.
+Sections 1–9 are about Theorem 1.1 (J⊥ = 1); Section 10 is the ray (Theorem 1.2, `ray/lean`).
+
+Everything in Sections 1–9 is copied from the Lean files of CertifiedGaps with the patch in [`certifiedgaps/patches/`](isotropic/certifiedgaps/patches/) applied.
 - **Lu (existing library)** means the definition was already in Lu's repository before our work and is used by his other records. If you trust Lu's library, you can skip reading these; if you do not, Section 6 lists lemmas that check his ladder definition against hand-checkable facts.
 - **NEW (this PR)** means we added it. These are what you must read yourself.
 
@@ -329,7 +331,7 @@ Build CertifiedGaps with the patch applied, as in [README.md](README.md#formal-p
 ```
 git clone https://github.com/LionSR/CertifiedGaps && cd CertifiedGaps
 git checkout 52ddcdc
-git am /path/to/heisenberg-ladder-gap/certifiedgaps/patches/*.patch
+git am /path/to/heisenberg-ladder-gap/isotropic/certifiedgaps/patches/*.patch
 lake exe cache get
 lake build CertifiedGaps.Models.HeisenbergLadderGap
 ```
@@ -344,6 +346,8 @@ Run `lake env lean Check.lean`. The axioms line must list only `propext`, `Class
 ---
 
 ## 5. What Lean does NOT check (trusted)
+
+This is for `gap_of_inputs`. For `ladder_gap` (§9) none of it is trusted; only the Lean compiler is.
 
 | Item | Who computes it | Trusted if Lu is trusted? |
 |---|---|---|
@@ -438,7 +442,7 @@ times 2¹² and rounded, as natural numbers with 8192 added.
 **Check the inequality yourself** (about one minute, exact integers):
 ```
 pip install python-flint
-python3 python/check_trial_int.py path/to/CertifiedGaps/code/lean/CertifiedGaps/Models/HeisenbergLadderTrialData.lean
+python3 isotropic/python/check_trial_int.py path/to/CertifiedGaps/code/lean/CertifiedGaps/Models/HeisenbergLadderTrialData.lean
 ```
 It reads the numbers from the Lean file and builds `bondI` literally as below. Result: energy per rung
 −1.15608450 < −1.15607, so `TrialInequality` holds.
@@ -517,7 +521,7 @@ theorem gap_of_table_and_trial (htab : Magic.LadderTable) (ht : TrialInequality)
 
 ---
 
-## 8. Optional: `TrialInequality` by a compiled run (`lean-compiled/`, not in the patches)
+## 8. Optional: `TrialInequality` by a compiled run (`isotropic/lean/compiled-trial/`, not in the patches)
 
 This lives outside CertifiedGaps, so the theorems there stay kernel-only.
 
@@ -538,6 +542,96 @@ theorem gap_of_table (htab : Magic.LadderTable) {L : ℕ} (hL : 32 ≤ L) (hLe :
 **Trusted here:** the Lean compiler and runtime, for this one evaluation. The evaluator `LadderEval` itself needs no reading, because `trialInequality_of_check` proves that its arrays are the matrices of section 7. That includes its copy of the tensor data (`rawA_eq`, `rawB_eq`). With this, the only hypothesis left is `LadderTable`.
 
 ---
+
+## 9. The whole theorem without hypotheses (`isotropic/lean/compiled-traces/` + `isotropic/lean/compiled-trial/`, not in the patches)
+
+```lean
+-- isotropic/lean/compiled-traces/LadderStage3/Gap.lean
+theorem ladder_gap {L : ℕ} (hL : 32 ≤ L) (hLe : Even L) :
+    GapGT (physicalSpectrum 1 L) (Real.log 17.15473 / (99 / 5))
+```
+
+No hypotheses. The trace table `LadderTable` is proved from nine integer totals of Lu's packed Horner
+recursion (kernel-checked reduction, `isotropic/lean/compiled-traces/README.md`), the totals are evaluated by compiled code
+(`native_decide` on a precompiled, Mathlib-free copy of the evaluator, proved equal to the original), and the trial
+inequality is §8. `#print axioms ladder_gap` (build of 8 Dec 2026, exit 0) lists `propext`, `Classical.choice`,
+`Quot.sound` and ten `native_decide` axioms: `LadderCompiled.trialInequality` and the nine totals
+`run_4_0` … `run_8_2`.
+
+**Trusted here:** the Lean compiler and runtime, for those ten evaluations. Nothing in the table of §5 is trusted for
+`ladder_gap`. A kernel-only check of the 8-rung totals is out of reach (an estimated 10⁹ kernel steps).
+
+---
+
+## 10. The ray J⊥ ≥ 1 (`ray/lean`, library `LadderRay`, not in the patches)
+
+Built on a CertifiedGaps checkout with patches 0001–0002 (`ray/lean/setup.sh`). Axioms: `propext`,
+`Classical.choice`, `Quot.sound`. The conclusion uses the same `physicalSpectrum` and `GapGT` as Section 2; the
+hypothesis `RayInputs` is the only thing to read.
+
+```lean
+-- ray/lean/LadderRay/Final.lean
+theorem ray_gap (h : RayInputs) {J : ℝ} (hJ : 1 ≤ J) {L : ℕ} (hL : 32 ≤ L) (hLe : Even L) :
+    GapGT (physicalSpectrum J L) (1134 / 10000) ∧
+      (3 ≤ J → GapGT (physicalSpectrum J L) (54 / 1000 * J))
+
+def RayInputs : Prop :=
+  GridHolds gridData ∧ ∀ iv ∈ jIntervals ++ epsIntervals, TrialHolds iv.eLeg iv.eRung
+```
+
+`gridData` (`Grid.lean`, 531 entries) and `jIntervals`, `epsIntervals` (`Data.lean`, 33 + 16 intervals) are data
+generated from `ray/certificate/ray_certificate.json`; only `eLeg`, `eRung` of the intervals enter the hypothesis.
+
+```lean
+-- ray/lean/LadderRay/IntervalTable.lean, Basic.lean
+structure GridEntry where
+  mode : Mode      -- .J (H_leg + x H_rung) or .eps (H_rung + x H_leg)
+  x : ℚ
+  b : ℚ
+  n : ℕ
+  g : Fin 3        -- twist index: 0 ↦ 1, 1 ↦ R_z(π), 2 ↦ R_z(2π/3)
+  lo : ℚ
+  hi : ℚ
+
+def GridEntry.Holds (e : GridEntry) : Prop :=
+  (e.lo : ℝ) ≤ logZ e.mode e.g e.n e.b e.x ∧ logZ e.mode e.g e.n e.b e.x ≤ e.hi
+
+def GridHolds (D : List GridEntry) : Prop := ∀ e ∈ D, e.Holds
+
+-- ray/lean/LadderRay/Model.lean, LogConvex.lean
+noncomputable def twist : Fin 3 → Matrix (Fin 3) (Fin 3) ℝ := ![1, pRot, cRot]
+
+noncomputable def Hleg (R : Matrix (Fin 3) (Fin 3) ℝ) (L : ℕ) :
+    Matrix (Fin L → Fin 2 × Fin 2) (Fin L → Fin 2 × Fin 2) ℂ :=
+  twistedRingHamiltonian (legRotExchange 1) (legRotExchange R) L
+
+noncomputable def Hrung (L : ℕ) : Matrix (Fin L → Fin 2 × Fin 2) (Fin L → Fin 2 × Fin 2) ℂ :=
+  siteSum (rungExchangeC 1) L
+
+noncomputable def affineFamily (A B : Matrix n n ℂ) (x : ℝ) : Matrix n n ℂ := A + (x : ℂ) • B
+
+noncomputable def family : Mode → Fin 3 → (L : ℕ) → ℝ →
+    Matrix (Fin L → Fin 2 × Fin 2) (Fin L → Fin 2 × Fin 2) ℂ
+  | .J, g, L, x => affineFamily (Hleg (twist g) L) (Hrung L) x
+  | .eps, g, L, x => affineFamily (Hrung L) (Hleg (twist g) L) x
+
+noncomputable def logZ (m : Mode) (g : Fin 3) (L : ℕ) (β x : ℝ) : ℝ :=
+  log (gibbsTrace (family m g L x) β)
+
+-- ray/lean/LadderRay/Interval.lean
+def TrialHolds (eLeg eRung : ℚ) : Prop :=
+  ∃ ψ : (Fin 64 → Fin 2 × Fin 2) → ℂ, ψ ≠ 0 ∧
+    (star ψ ⬝ᵥ (Hleg 1 64 *ᵥ ψ)).re ≤ 64 * eLeg * (star ψ ⬝ᵥ ψ).re ∧
+    (star ψ ⬝ᵥ (Hrung 64 *ᵥ ψ)).re ≤ 64 * eRung * (star ψ ⬝ᵥ ψ).re
+```
+
+`twistedRingHamiltonian`, `siteSum`, `gibbsTrace`, `cRot` are Lu's (Section 3a); `legRotExchange`, `rungExchangeC`,
+`pRot` are the PR's (Section 3b). Lean proves `physicalTwisted J R L = Hleg R L + J • Hrung L`
+(`physicalTwisted_eq`).
+
+**Trusted (outside the kernel):** that each `GridEntry.Holds` and each `TrialHolds` is true. They come from the Julia
+pipeline (`ray/pipeline`), and are recomputed independently by `ray/second` (Python + Arb). A dense check at 4 rungs
+reproduces the enclosures from these exact Lean definitions, so the hypotheses are not vacuous.
 
 ## Appendix: the leaderboard record (Lu's standard form)
 

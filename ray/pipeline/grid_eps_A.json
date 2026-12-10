@@ -1,0 +1,42 @@
+{
+ "mode": "eps",
+ "b": "11",
+ "margin": "3/200000",
+ "J": [
+  "8/45",
+  "1/5",
+  "2/9",
+  "11/45",
+  "4/15",
+  "13/45",
+  "14/45",
+  "1/3",
+  "16/45"
+ ],
+ "intervals": [
+  {
+   "Ji": "1/5",
+   "trial": "out/trialcert_E19_90.json"
+  },
+  {
+   "Ji": "2/9",
+   "trial": "out/trialcert_E7_30.json"
+  },
+  {
+   "Ji": "11/45",
+   "trial": "out/trialcert_E23_90.json"
+  },
+  {
+   "Ji": "4/15",
+   "trial": "out/trialcert_E5_18.json"
+  },
+  {
+   "Ji": "13/45",
+   "trial": "out/trialcert_E3_10.json"
+  },
+  {
+   "Ji": "14/45",
+   "trial": "out/trialcert_E29_90.json"
+  }
+ ]
+}

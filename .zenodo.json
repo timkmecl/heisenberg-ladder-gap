@@ -1,8 +1,8 @@
 {
-  "title": "A uniform spectral gap for the isotropic two-leg spin-1/2 Heisenberg ladder: paper, code and certificates",
+  "title": "A uniform spectral gap for the two-leg spin-1/2 Heisenberg ladder from the isotropic point to strong rung coupling: paper, code and certificates",
   "upload_type": "software",
-  "version": "1.0.0",
-  "publication_date": "2026-12-05",
+  "version": "2.0.0",
+  "publication_date": "2026-12-10",
   "language": "eng",
   "creators": [
     {
@@ -10,7 +10,7 @@
       "orcid": "0009-0002-9283-3984"
     }
   ],
-  "description": "<p>Paper, code and certificates for a computer-assisted proof that the periodic two-leg spin-1/2 Heisenberg ladder with equal leg and rung couplings has, for every even number of rungs L &ge; 32, a unique ground state and a spectral gap &gamma;<sub>L</sub> &gt; log(17.15473)/(99/5) &gt; 0.1435 (numerical value 0.502).</p><p>The proof has three layers: (1) the analysis in the paper (spatial transfer operator, three symmetry sectors, purity bootstrap with a rational doubling chain, moment-and-trial seed); (2) ten finite numbers &mdash; nine twisted partition functions on rings of 4, 6 and 8 rungs and one matrix-product trial-state energy on 64 rungs &mdash; each enclosed rigorously by two independent implementations (Python with Arb ball arithmetic, and Julia inside the CertifiedGaps repository); (3) a Lean 4 formalization (theorem <code>CertifiedGaps.HeisenbergLadder.Magic.gap_of_inputs</code>, no sorry, standard axioms only) deriving the gap from these ten numbers alone.</p><p>Contents: paper (LaTeX and PDF), Python implementation, data and certificates, and the contribution to LionSR/CertifiedGaps (patches, Lean and Julia files, local CI report).</p><p>The work was produced with an AI assistant (Claude, Anthropic) and has not yet been reviewed by a human specialist. It adapts the spin-one argument of OpenAI's preprint on the periodic spin-one Haldane gap and the doubling chain and Lean framework of S. Lu's CertifiedGaps; all statements used from them are re-proved in the paper.</p>",
+  "description": "<p>Paper, code and certificates for a computer-assisted proof about the periodic two-leg spin-1/2 Heisenberg ladder with rung coupling J (leg coupling 1). For every even number of rungs L &ge; 32 the ground state is unique and the spectral gap satisfies &gamma;<sub>L</sub> &gt; 0.1435 at the isotropic point J = 1 (numerical value 0.502), &gamma;<sub>L</sub> &gt; 0.1134 for every J &ge; 1, and &gamma;<sub>L</sub> &gt; 0.054 J for J &ge; 3. As a corollary, the isotropic ladder is in the same gapped phase as decoupled rung singlets.</p><p>The proof combines (1) the analysis in the paper (spatial transfer operator, three symmetry sectors, purity bootstrap with a rational doubling chain, moment-and-trial seed, and log-convexity of partition functions in the coupling for closed coupling intervals); (2) finite inputs, i.e. twisted partition functions on rings of 4, 6 and 8 rungs and matrix-product trial-state energies, enclosed rigorously by two independent implementations; (3) Lean 4 formalizations: at J = 1 the theorem <code>ladder_gap</code> without hypotheses (the finite inputs by compiled evaluation), and for all J &ge; 1 the theorem <code>ray_gap</code> from the finite inputs (standard axioms only).</p><p>Contents: paper (LaTeX and PDF, with the J = 1 version of v1.0 archived), the J = 1 material (Python implementation, data, the contribution to LionSR/CertifiedGaps, Lean builds), and the material for all J &ge; 1 (certificate, independent checker, pipeline, second implementation, Lean library).</p><p>The work was produced with an AI assistant (Claude, Anthropic) and has not yet been reviewed by a human specialist. It adapts the spin-one argument of OpenAI's preprint on the periodic spin-one Haldane gap and the doubling chain and Lean framework of S. Lu's CertifiedGaps; all statements used from them are re-proved in the paper.</p>",
   "keywords": [
     "spectral gap",
     "Heisenberg ladder",
@@ -20,7 +20,9 @@
     "ball arithmetic",
     "Lean 4",
     "formal verification",
-    "reflection positivity"
+    "reflection positivity",
+    "quantum phases",
+    "spectral flow"
   ],
   "license": "MIT",
   "access_right": "open",
@@ -41,5 +43,5 @@
       "resource_type": "publication-preprint"
     }
   ],
-  "notes": "Paper under CC BY 4.0 (paper/); code and data under MIT; files under certifiedgaps/ are contributions to LionSR/CertifiedGaps under Apache 2.0. Prepared with AI assistance (Claude, Anthropic); no human specialist review yet."
+  "notes": "Paper under CC BY 4.0 (paper/); code and data under MIT; files under isotropic/certifiedgaps/ are contributions to LionSR/CertifiedGaps under Apache 2.0, as are the Lean files under ray/lean/. Prepared with AI assistance (Claude, Anthropic); no human specialist review yet."
 }

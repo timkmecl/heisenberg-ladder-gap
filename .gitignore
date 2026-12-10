@@ -9,3 +9,7 @@ __pycache__/
 # Private material (handoff, audits, drafts, PR files); kept out of the public repository
 private/
 .lake/
+
+# Results of the ray's second implementation (recomputable; only the compare output is published)
+ray/second/results/
+ray/second/run.log

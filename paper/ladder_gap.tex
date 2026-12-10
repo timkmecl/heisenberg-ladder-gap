@@ -22,7 +22,7 @@
 \newcommand{\cK}{\mathcal K}
 \newcommand{\cC}{\mathcal C}
 
-\title{A uniform spectral gap for the isotropic two-leg\\ spin-$\tfrac12$ Heisenberg ladder}
+\title{A uniform spectral gap for the two-leg spin-$\tfrac12$ Heisenberg ladder\\ from the isotropic point to strong rung coupling ($J_\perp\ge1$)}
 \author{Tim Kmecl\thanks{\texttt{tim.kmecl.tk@gmail.com}. Prepared with AI assistance; see Section~\ref{sec:provenance}.}}
 \date{December 2026}
 
@@ -30,50 +30,129 @@
 \maketitle
 
 \begin{abstract}
-We prove that the periodic two-leg spin-$\tfrac12$ Heisenberg ladder with equal leg and rung couplings has,
-for every even number of rungs $L\ge32$, a unique ground state and a spectral gap $\gamma_L>0.1435$, against the
-numerical value $\approx0.502$. The proof is computer-assisted. Its analytic part is self-contained up to
-standard facts of linear algebra and elementary functional analysis, and all numerical inequalities are verified in
-ball arithmetic. Analytically, we construct a self-adjoint spatial transfer operator for the ladder
-with a real action of the 24 proper signed permutations, decompose its spectrum into three tetrahedral
-sectors, and prove a doubling criterion that propagates two purity estimates, at lengths $n_0$ and $2n_0$ and one
-temperature, to a uniform gap at all larger even lengths. Computationally, we enclose in ball arithmetic the complete
-spectra of the twisted Hamiltonians on rings of $4$, $6$ and $8$ rungs and the energy of one matrix-product
-trial state on $64$ rungs. Polynomial filters on the sector moments turn these into the two purity estimates at
-length $32$. The deduction of the gap from these finite inputs is also formally verified in Lean~4. The method adapts the spin-one argument of an OpenAI preprint and the rational doubling chain of
-Lu. Earlier certificates for this ladder exist only at five rung couplings $J_\perp\ge2.488$.
+The two-leg spin-$\tfrac12$ Heisenberg ladder is the minimal model of gapped quasi-one-dimensional quantum
+antiferromagnets and of the cuprate ladder compounds. Numerical work has long indicated a spin gap $\approx0.502$ at
+the isotropic point $J_\perp=1$, where leg and rung couplings are equal, but rigorous gap results were confined to strong
+rung coupling, and computer-assisted certificates reached only five isolated couplings $J_\perp\ge2.488$.
+
+We prove that at $J_\perp=1$, for every even number of rungs $L\ge32$, the periodic ladder has a unique ground state and
+a spectral gap $\gamma_L>0.1435$. This result is formally verified in Lean~4 (the deduction from the finite inputs by
+the kernel, the inputs themselves by compiled evaluation). Extending the method from single couplings to closed
+intervals of couplings by log-convexity of partition functions, we prove $\gamma_L>0.1134$ uniformly for all
+$J_\perp\ge1$, and $\gamma_L>0.054\,J_\perp$ for $J_\perp\ge3$; equivalently, $H^{\rm rung}_L+\varepsilon H^{\rm leg}_L$ has a gap
+above $0.054$ for every $\varepsilon\in[0,1]$. By spectral flow, the infinite-volume ground state of the isotropic ladder is
+the image of the rung-singlet product state under a quasi-local automorphism that commutes with $SU(2)$, the leg
+exchange, translations, reflection and time reversal: the isotropic ladder lies in the trivial (rung-singlet) gapped
+phase.
+
+Analytically, we rewrite the rung in the magic basis to construct a self-adjoint spatial transfer operator for
+four-dimensional rungs carrying half-integer spins, decompose its spectrum into three tetrahedral symmetry sectors, and
+use a purity-bootstrap doubling criterion. Computationally, we enclose in ball arithmetic the complete spectra of the
+twisted Hamiltonians on rings of $4$, $6$ and $8$ rungs and the energy of a $64$-rung matrix-product trial state, and
+turn them into purity seeds at length~$32$ by polynomial filters and capped-mass bounds; $49$ coupling intervals cover
+$J_\perp\ge1$; the deduction of this uniform bound from its grid traces and trial energies is also formally verified in
+Lean~4. The analytic part is self-contained up to standard linear algebra and functional analysis and, for the
+phase statement, the spectral-flow theory of Nachtergaele, Sims and Young. The computations at $J_\perp=1$ are
+reproduced by two independent implementations, and every inequality of the interval certificates is re-verified by an
+independent checker. The method adapts the spin-one argument of an OpenAI preprint and the rational doubling chain of
+Lu.
 \end{abstract}
 
 \tableofcontents
 
-\section{Introduction and result}\label{sec:intro}
+\section{Introduction and results}\label{sec:intro}
 
-For $L$ rungs with periodic boundary conditions, the two-leg spin-$\tfrac12$ Heisenberg ladder is
+Coupled spin-$\tfrac12$ chains are among the simplest settings in quantum magnetism in which a spectral gap forms
+non-perturbatively. A single antiferromagnetic spin-$\tfrac12$ Heisenberg chain is gapless~\cite{dCP62}, but two such
+chains coupled into a ladder are gapped, with exponentially decaying correlations~\cite{DRS92,BDRS93,WNS94}. Ladders with
+an even number of legs are gapped and those with an odd number are not~\cite{DR96}, a dichotomy closely analogous to
+Haldane's distinction between integer and half-integer spin chains. For $L$ rungs with periodic boundary conditions, the
+two-leg spin-$\tfrac12$ Heisenberg ladder is
 \begin{equation}\label{eq:H}
 H_L=J_\perp\sum_{j\in\mathbb Z_L}\bS_{1,j}\cdot\bS_{2,j}
 +\sum_{j\in\mathbb Z_L}\sum_{a=1,2}\bS_{a,j}\cdot\bS_{a,j+1},
 \end{equation}
 acting on $(\C^2\otimes\C^2)^{\otimes L}$, where $\bS_{a,j}$ is the spin-$\tfrac12$ operator on leg $a$ of
-rung $j$. Write $E_0(L)<E_1(L)$ for its two lowest distinct eigenvalues and $\gamma_L=E_1(L)-E_0(L)$.
+rung $j$ and $J_\perp>0$ is the ratio of rung to leg coupling. Write $E_0(L)<E_1(L)$ for its two lowest distinct
+eigenvalues and $\gamma_L=E_1(L)-E_0(L)$.
 
-\begin{theorem}\label{thm:main}
+For $J_\perp\gg1$ the rungs decouple into independent singlets with gap $J_\perp$, and general perturbation theorems for
+weakly coupled gapped on-site terms~\cite{Yar06} give a gap for sufficiently large $J_\perp$. At the isotropic point
+$J_\perp=1$ the leg and rung terms compete on equal footing and perturbation theory gives no control. Numerically, the
+isotropic ladder has been known since the 1990s to have a unique ground state, a gap $0.502(5)$ from quantum Monte
+Carlo~\cite{GBW96} (an earlier estimate was $0.504$~\cite{WNS94}), and a correlation length $\approx3.2$ rungs~\cite{GBW96}.
+To our knowledge, a proof of a uniform gap at $J_\perp=1$, or of the absence of a phase transition between $J_\perp=1$ and
+the rung-singlet limit $J_\perp\to\infty$, has been open since then.
+
+A new route to non-perturbative gaps in one dimension was opened by the purity bootstrap of an OpenAI
+preprint~\cite{OAI268}, which proved a uniform Haldane gap for the periodic spin-one chain, and by Lu's rational doubling
+framework \texttt{CertifiedGaps}~\cite{Lu26}. The bootstrap has been extended to higher dimensions, near-degenerate ground
+states, fermions and tensor-network states by Grover~\cite{Gro26}, and Richards-Smith~\cite{RS26} proved a uniform gap for
+the spin-one chain with single-ion anisotropy near $D/J=1/4$, with a Lean~4 formalization of the deduction from finite
+trace inputs similar in structure to ours. For the ladder~\eqref{eq:H}, Lu~\cite{Lu26} certified uniform gaps for all even
+$L\ge4$ at the five rung couplings $J_\perp\in\{4,\tfrac72,3,\tfrac52,163069/65536\approx2.488\}$, and reports that four-rung
+seeds fail at $J_\perp=326133/131072$ on his search grid, and for every inverse temperature at $J_\perp=2$ and
+$J_\perp=\tfrac32$.
+
+In this paper we prove a uniform gap at the isotropic point and along the whole ray $J_\perp\ge1$, and show that the
+isotropic ladder is in the rung-singlet phase.
+
+\begin{theorem}[Isotropic ladder]\label{thm:main}
 Let $J_\perp=1$. For every even $L\ge32$ the ground state of $H_L$ is unique and
 \[
 \gamma_L>\frac{\log 17.15473}{99/5}>0.1435 .
 \]
 \end{theorem}
 
-The ladder is the minimal model of the cuprate ladder compounds and has been known numerically to be gapped
-since the early 1990s~\cite{DRS92,BDRS93,WNS94}. At $J_\perp=1$, quantum Monte Carlo gives the gap $0.502(5)$~\cite{GBW96}
-(an earlier estimate was $0.504$~\cite{WNS94}) and the correlation
-length $\approx3.2$ rungs. Rigorous gap results were previously limited to the strong-rung regime. In the
-computer-assisted framework of Lu~\cite{Lu26}, uniform gaps for all even $L\ge4$ are certified at the five
-rung couplings $J_\perp\in\{4,\tfrac72,3,\tfrac52,163069/65536\approx2.488\}$, and Lu reports that four-rung seeds fail
-at $J_\perp=326133/131072$ on his search grid, and for every inverse temperature at $J_\perp=2$ and $J_\perp=\tfrac32$.
-The purity bootstrap has also been extended to higher dimensions, near-degenerate ground states, fermions and
-tensor-network states by Grover~\cite{Gro26}. Richards-Smith~\cite{RS26} proved a uniform gap for the spin-one
-chain with single-ion anisotropy near $D/J=1/4$, with a Lean~4 formalization of the deduction from finite trace
-inputs similar in structure to ours.
+The bound is about $28.6\%$ of the numerical value. The same framework extends from single couplings to closed intervals
+of couplings, by log-convexity of partition functions in the coupling. This connects $J_\perp=1$ continuously to the
+decoupled limit, written as the rescaled family
+\[
+H^\varepsilon_L=\sum_j\bS_{1,j}\cdot\bS_{2,j}+\varepsilon\sum_{j,a}\bS_{a,j}\cdot\bS_{a,j+1}
+=\varepsilon\,H_L(1/\varepsilon),\qquad\varepsilon\in[0,1].
+\]
+
+\begin{theorem}[All couplings $J_\perp\ge1$]\label{thm:ray-intro}
+For every $J_\perp\ge1$ and every even $L\ge32$ the ground state of $H_L$ is unique and $\gamma_L>0.1134$. Moreover
+$\gamma_L>0.054\,J_\perp$ for $J_\perp\ge3$. Equivalently, for every $\varepsilon\in[0,1]$ and even $L\ge32$, $H^\varepsilon_L$ has a
+unique ground state and a gap above $0.054$.
+\end{theorem}
+
+\begin{corollary}[Rung-singlet phase]\label{cor:phase-intro}
+The ground states of $H^\varepsilon_{L}$ converge as $L\to\infty$. For the isotropic ladder ($\varepsilon=1$) the limit state is the
+image of the rung-singlet product state $\bigotimes_j|s\rangle\langle s|_j$ under a quasi-local automorphism, generated
+by a time-dependent interaction with almost-exponential decay, that commutes with the $SU(2)$ action, the leg exchange,
+the translations, the reflection and time reversal; its GNS Hamiltonian has a simple ground state and a gap above
+$0.054$. In particular, the isotropic ladder is in the same gapped phase as decoupled rung singlets: the trivial
+symmetry-protected phase.
+\end{corollary}
+
+Theorem~\ref{thm:ray-intro} and Corollary~\ref{cor:phase-intro} are Theorem~\ref{thm:ray} and
+Corollary~\ref{cor:phase} in Section~\ref{sec:ray}. The bound of Theorem~\ref{thm:main} is sharper because a seed tuned to one
+coupling has more room than one that must hold on a whole interval of couplings.
+
+\paragraph{Main contributions.} Reaching $J_\perp=1$ and covering the whole ray needs several ingredients beyond~\cite{OAI268,Lu26}.
+\begin{itemize}
+\item \emph{A spatial transfer operator for the ladder} (Sections~\ref{sec:model}--\ref{sec:transfer}). Each site of the ladder is a
+four-dimensional rung carrying half-integer spins and an on-site term $J_\perp h_r$, so the spin-one construction does
+not apply as it stands. In the Cartesian triplet--singlet (``magic'') basis, $h_r$ is diagonal and every leg spin operator
+is $i$ times a real antisymmetric matrix. This gives a self-adjoint Hilbert--Schmidt transfer operator $X_b$ for every
+real $J_\perp$.
+\item \emph{Tetrahedral sectors} (Sections~\ref{sec:model} and~\ref{sec:sectors}). The $24$ proper signed permutations act on link
+histories, and the spectrum of $X_b$ splits into three sectors whose moments follow algebraically from just three twisted
+partition functions.
+\item \emph{Eight-rung seeds} (Sections~\ref{sec:seed}--\ref{sec:computations}). Complete twisted spectra on rings of $4$, $6$ and $8$
+rungs, enclosed in ball arithmetic using $S^z$ and translation symmetry (blocks up to dimension $1620$), together with
+polynomial moment filters, capped-mass bounds and a $64$-rung matrix-product trial state, give purity seeds at length $32$.
+Lu's four-rung seeds do not reach below $J_\perp\approx2.488$.
+\item \emph{Interval certificates} (Section~\ref{sec:ray}). Convexity of $J\mapsto\log\Tr e^{-b(A+JB)}$, with chord and secant
+bounds, encloses trace tables uniformly on closed intervals of couplings from finitely many grid couplings; $49$ intervals
+cover $J_\perp\ge1$.
+\item \emph{Verification} (Section~\ref{sec:provenance}). Theorem~\ref{thm:main} is formally verified in Lean~4, and its finite
+inputs are reproduced by a second, independent implementation. For Theorem~\ref{thm:ray-intro}, the deduction from the grid
+traces and the trial energies (log-convexity, the interval tables, the seeds and the chains) is formally verified in Lean~4,
+and the interval certificates are also re-verified by an independent checker.
+\end{itemize}
 
 \paragraph{Strategy.} We follow the purity bootstrap of~\cite{OAI268}, which proved the spin-one Haldane gap.
 One partition function $Z_L(b)$ carries two probability distributions, the Gibbs weights of the
@@ -87,7 +166,10 @@ weight (Section~\ref{sec:seed}). Compared with~\cite{OAI268}, the ladder needs a
 (each rung is a four-dimensional site carrying an on-site term, and the spins are half-integer), which we give
 in Section~\ref{sec:transfer}. The ladder's short correlation length lets the initialization succeed with
 much smaller rings. The final doubling step uses Lu's rational chain criterion~\cite{Lu26}, which we state and
-prove in the form needed (Theorem~\ref{thm:chain}).
+prove in the form needed (Theorem~\ref{thm:chain}). For a continuum of couplings (Section~\ref{sec:ray}), we show
+that $J\mapsto\log\Tr e^{-b(A+JB)}$ is convex for Hermitian $A,B$; chords and neighbouring secants then enclose the trace table
+on a whole interval of couplings from traces at its endpoints, and one seed per interval covers it. A rescaling,
+$H^\varepsilon=\varepsilon H(1/\varepsilon)$, handles $J_\perp\to\infty$.
 
 \paragraph{What is proved by computer.} Three finite statements are established by machine computation with
 rigorous error control (Section~\ref{sec:computations}): (i) enclosures of all $3(4^4+4^6+4^8)=209{,}664$ eigenvalues of the
@@ -95,8 +177,13 @@ twisted Hamiltonians on rings of $4,6,8$ rungs, of width at most $4.7\times10^{-
 (Arb~\cite{Arb}); (ii) the energy of an explicit matrix-product state on $64$ rungs, computed rigorously in ball arithmetic;
 (iii) finitely many rational and ball-arithmetic inequalities. Everything else is proved in the text. The
 step from (i) and (ii) to the theorem (the sector form of the twisted traces, the seed proposition and the doubling
-chain) is also formally verified in Lean~4, and (i), (ii) are reproduced by a second, independent implementation
-(Section~\ref{sec:provenance}).
+chain) is also formally verified in Lean~4, (i) and (ii) are also proved inside Lean by compiled evaluation, and
+(i), (ii) are reproduced by a second, independent implementation (Section~\ref{sec:provenance}). For Theorem~\ref{thm:ray-intro} the same computations are done at $59$ grid couplings, with one
+trial state for each of $49$ intervals; every inequality of the deduction is re-verified from a single certificate file by
+an independent checker (Section~\ref{sec:ray-cert}). [TO DO before submission: a second implementation of the grid traces
+and trial energies of the ray.] For Theorem~\ref{thm:ray-intro} the deduction from the $531$ grid enclosures and the $49$ trial
+bounds is formally verified in Lean~4, with only the standard axioms (Section~\ref{sec:provenance}); the enclosures and
+trial bounds themselves are hypotheses there.
 
 \paragraph{Notation.} $\Tr$ is the trace, $\|\cdot\|$ the operator norm and $\|\cdot\|_F$ the Frobenius norm.
 For a self-adjoint (finite) matrix, $\lambda_1\le\lambda_2\le\cdots$ are its eigenvalues with multiplicity. The eigenvalues $\lambda_i(b)$ of the compact operator in Proposition~\ref{prop:transfer} are enumerated but not ordered. Throughout,
@@ -667,20 +754,49 @@ $\gamma_L>0.143552$ from the same defects. A second seed, with $k=18$, $\rho=2$ 
 (the version of this paper's first draft, certified by a separate Python/Arb implementation), gives
 $\gamma_L>\log(23.17497)/22>0.1428$ for even $L\ge36$.
 
+\input{ray_section}
+
 \section{Discussion}\label{sec:discussion}
 
-The bound is about $28\%$ of the numerical gap $0.502(5)$~\cite{GBW96}. The losses come from the capped-mass step (only three moments per sector)
-and from the trial-state margin. Ten-rung moments would sharpen the filters, and exact integer Chebyshev recurrences for traces, as used
-in~\cite{RS26}, are one way to compute them. Rings with $4\le L<32$ are not covered.
-They could be treated by direct verified diagonalization for small $L$ together with a second seed. The transfer
-construction of Section~\ref{sec:transfer} holds for every real $J_\perp$, so the same method applies along the whole
-line of rung couplings, provided the initialization succeeds. The deduction of Theorem~\ref{thm:main} from the finite inputs is formally verified in
-Lean~4 (Section~\ref{sec:provenance}). Formalizing the finite inputs themselves, by checking the trace table and the
-trial energy inside the Lean kernel, is the remaining step towards a fully formal proof. A uniform gap with a unique ground state has
-standard consequences such as exponential clustering~\cite{HK06} and, in one dimension, an area law~\cite{Hastings07},
-hence accurate matrix-product approximations of the ground state, and provably polynomial-time classical algorithms
-that find such approximations~\cite{LVV15,ALVV17} (both the area law and the algorithms are stated there for open chains).
-We do not pursue these consequences here.
+\paragraph{Sharpness.} The bound of Theorem~\ref{thm:main} is about $28.6\%$ of the numerical gap $0.502(5)$~\cite{GBW96}. The
+losses come from the capped-mass step (only three moments per sector) and from the trial-state margin. Ten-rung moments
+would sharpen the filters, and exact integer Chebyshev recurrences for traces, as used in~\cite{RS26}, are one way to
+compute them. The uniform constants of Section~\ref{sec:ray} are not optimized: colder temperatures and larger lifts at strong
+coupling, and a finer grid near $J_\perp=1$, would improve them. Compared with Lu's point certificates~\cite{Lu26}
+(Remark~\ref{rem:lu}), ours are much stronger near $J_\perp\approx2.5$ ($0.174$ against $0.0015$ at $J_\perp\approx2.488$) and at
+$J_\perp=3$, weaker at $J_\perp=\tfrac72$ and $4$, and hold only for $L\ge32$ where his hold for all even $L\ge4$.
+
+\paragraph{Open regimes.} Rings with $4\le L<32$ are not covered; they could be treated by direct verified diagonalization
+for small $L$ together with a second seed. Below $J_\perp=1$ the same seed with $8$-rung traces still works at a single coupling
+down to about $J_\perp\approx0.85$ (bounds $0.085$ at $0.9$ and $0.051$ at $0.85$) and fails at $0.75$: the $8$-rung ground energy
+per rung then lies too far below the bulk value. Larger rings would be needed to approach the weak-rung regime, where the
+gap closes as $J_\perp\to0$. The transfer and sector constructions of Sections~\ref{sec:transfer}--\ref{sec:sectors} hold for
+every real $J_\perp$, including ferromagnetic rungs $J_\perp<0$. There the ladder is expected to be in the Haldane phase, and
+it tends to the spin-one chain as $J_\perp\to-\infty$. A path argument as in Corollary~\ref{cor:phase} would then need a gapped
+anchor other than a product state, since at $\varepsilon=0$ the rung triplets are $3^L$-fold degenerate. We have not tried
+seeds for $J_\perp<0$. Open boundary conditions are not treated.
+
+\paragraph{Uniqueness in infinite volume.} Corollary~\ref{cor:phase} identifies one gapped ground state of the infinite ladder
+but does not claim it is the only one. Item~4 of Theorem~\ref{thm:chain}, which every certificate of this paper satisfies,
+is exactly the periodic criterion (4.2) of Tasaki~\cite{Tas26} at $(n_J,b_J)$. His argument for the spin-one chain
+(concentration of the transfer spectrum, a small free-energy correction and a Golden--Thompson comparison) uses that
+criterion together with a few model-specific estimates (a local insertion operator for the transfer kernel and a lower
+bound on its leading eigenvalue), which have direct analogues for the kernel of Section~\ref{sec:transfer}. Carrying this
+out would show that the state of Corollary~\ref{cor:phase} is the unique translation-invariant ground state, with no new
+computations. Uniqueness among all ground states would need more.
+
+\paragraph{Consequences of the gap.} A uniform gap with a unique ground state has standard consequences such as exponential
+clustering~\cite{HK06} and, in one dimension, an area law~\cite{Hastings07}, hence accurate matrix-product approximations of the
+ground state, and provably polynomial-time classical algorithms that find such approximations~\cite{LVV15,ALVV17}. Both the
+area law and the algorithms are stated there for open chains, and we do not pursue these consequences here.
+
+\paragraph{What is formally verified.} The Lean~4 verification covers Theorem~\ref{thm:main}: the deduction from the finite
+inputs is checked by the kernel, and the finite inputs (the eight-rung trace enclosures and the trial energy) by compiled
+evaluation, so Theorem~\ref{thm:main} is verified modulo the Lean compiler; a check of the eight-rung traces by the kernel
+alone is out of reach for now. For Theorem~\ref{thm:ray}, the deduction from the grid enclosures and the trial bounds is
+verified by the kernel (log-convexity, the interval tables with rational bounds on $\exp$, the seeds with the affine shift, the
+chains and the coverage of $J_\perp\ge1$); the enclosures and trial bounds are hypotheses. The spectral-flow argument of
+Corollary~\ref{cor:phase} is not formalized; it rests on the cited results of~\cite{NSY19,NSY22}.
 
 \section{Provenance and reproducibility}\label{sec:provenance}
 This work began from a survey of OpenAI's October~2026 release of AI-generated mathematics~\cite{Xie26}, whose
@@ -691,9 +807,12 @@ independent AI audits were performed. The first covered the transfer and sector 
 evaluation and the enclosure code (re-derivation from scratch, an independent Hamiltonian, explicit-vector checks, and
 40-digit verification at four rungs). Their reports are available on request. No human specialist review has yet taken place. The repository \url{https://github.com/timkmecl/heisenberg-ladder-gap}, archived at
 \href{https://doi.org/10.5281/zenodo.24870932}{doi:10.5281/zenodo.24870932}, contains
-all code and certificates, in two independent implementations.
+all code and certificates, in two independent implementations. Its directory \texttt{isotropic/} holds the material for
+Theorem~\ref{thm:main} (the Python implementation, the contribution to CertifiedGaps, and the Lean builds that prove the
+finite inputs by compiled evaluation), and \texttt{ray/} the material for Theorem~\ref{thm:ray-intro} (the pipeline that
+produced the certificate, the certificate with its checker, the second implementation of its inputs, and the Lean library).
 
-\paragraph{First implementation (Python, Arb).} \texttt{arb\_enclose.py} (Proposition~\ref{prop:spectra}),
+\paragraph{First implementation (Python, Arb; \texttt{isotropic/python}).} \texttt{arb\_enclose.py} (Proposition~\ref{prop:spectra}),
 \texttt{trial\_energy.py} (Proposition~\ref{prop:trial}), \texttt{seed\_exact.py} and \texttt{lean\_chain.py} (the seed and chain
 at $(36,22)$ of the first draft), \texttt{algebra\_check.py} (Lemma~\ref{lem:rung}). Its nine trace
 enclosures (widths below $10^{-13}$) lie strictly inside the table of Section~\ref{sec:proof}, and its trial energy
@@ -712,6 +831,14 @@ julia --project=code/julia \
 \end{verbatim}
 (about $5$ minutes). The run also checks that the Lean seed file contains exactly the certified data, and that the
 traces of the twisted Hamiltonians in their Lean form, built entry by entry at $n=4,6$, lie inside the table.
+
+\paragraph{All rung couplings (Section~\ref{sec:ray}).} The grid traces (both forms) are computed with the code of the
+second implementation, extended to a rung coupling $J$ and a leg coupling $K$; the split trial energies with the same
+Arb evaluation as Proposition~\ref{prop:trial}; the interval tables, seeds and chains by a bridge program. The supplementary
+file \texttt{ray\_certificate.json} (\texttt{ray/certificate}) collects all $49$ intervals, and \texttt{check\_ray.py}, an independent program written from
+the statements of Section~\ref{sec:ray}, re-verifies all of them from that file in exact rational arithmetic, in under a
+minute. A mutation test confirms that targeted corruptions of the certificate are detected. Independently computed traces
+at interior couplings lie inside the interval tables. [TO DO: second implementation of the ray inputs.]
 
 \paragraph{Formal verification in Lean~4.} Five files of the repository, named
 \texttt{HeisenbergLadder}$X$\texttt{.lean} with $X$ one of \texttt{Magic}, \texttt{Sectors}, \texttt{Twisted},
@@ -741,7 +868,24 @@ numerical content, the nine enclosures and the trial energy, remains outside Lea
 the ladder becomes a ring of cells with an integer bond, and the energy formula~\eqref{eq:trial-energy} and the
 variational principle are proved. The trial hypothesis is then one inequality between traces of explicit integer
 matrices, built from the tensors multiplied by $2^{12}$ and rounded. It holds in exact integer arithmetic (energy per
-rung $-1.1560845<-a$), checked outside Lean by a short script.
+rung $-1.1560845<-a$), checked outside Lean by a short script. Finally, the supplementary Lean code proves both
+finite inputs inside Lean by compiled evaluation (\texttt{native\_decide}): the trial inequality directly, and the trace table
+from nine integer totals of the packed Horner recursion of~\cite{Lu26}, through a kernel-checked reduction and a precompiled copy of
+the evaluator proved equal to the original. The resulting theorem \texttt{ladder\_gap} has no hypotheses; its axioms are the
+standard three and ten \texttt{native\_decide} axioms, one per compiled evaluation, so the remaining trust is in the Lean
+compiler. The full build takes about six hours on a laptop (largest evaluation 3\,h\,16\,min, 14\,GB of memory); its logs, including the \texttt{\#print axioms} output, are in \texttt{isotropic/\allowbreak lean/\allowbreak compiled-traces/\allowbreak build\_logs\_2026-12-08/}.
+
+\paragraph{The ray in Lean~4.} The library \texttt{LadderRay} (\texttt{ray/lean}) proves \texttt{ray\_gap}: from the $531$ grid enclosures
+$\ell\le\log\Tr e^{-bH_n(g;x)}\le h$ and, for each of the $49$ intervals, a vector on $64$ rungs with Rayleigh bounds for
+$H^{\rm leg}$ and $H^{\rm rung}$ separately, every $J_\perp\ge1$ and even $L\ge32$ have a nondegenerate ground state and
+$\gamma_L>0.1134$, and $\gamma_L>0.054\,J_\perp$ for $J_\perp\ge3$. Its axioms are the standard three. It proves the
+log-convexity of Lemma~\ref{lem:logconvex} (Peierls' inequality in the eigenbasis of $H(x)$ and the convexity of
+log-sum-exp), the interval table of Corollary~\ref{cor:interval-table} with rational bounds on $\exp$ (Taylor polynomials
+with Mathlib's remainder bound), the seeds with the affine shift $a(x)$, the trial eigenvalue from the two Rayleigh
+bounds, and the coverage of $[1,3]$ and, through $H^\varepsilon=\varepsilon H(1/\varepsilon)$, of $J_\perp\ge3$. The ladder model,
+the sector form of the traces and the seed and chain conditions are those of the $J_\perp=1$ formalization and
+of~\cite{Lu26}. The rational conditions of each interval are checked by one kernel evaluation (\texttt{decide}); the
+whole library builds in about $3$ minutes.
 
 \appendix
 \section{Rung matrices}\label{app:matrices}
@@ -789,9 +933,17 @@ conditions) were produced by the repository's generator \texttt{lean\_chains.jl}
 \bibitem{BDRS93} T.~Barnes, E.~Dagotto, J.~Riera, E.~S.~Swanson, Excitation spectrum of Heisenberg spin ladders, Phys.\ Rev.\ B \textbf{47} (1993) 3196.
 \bibitem{WNS94} S.~R.~White, R.~M.~Noack, D.~J.~Scalapino, Resonating valence bond theory of coupled Heisenberg chains, Phys.\ Rev.\ Lett.\ \textbf{73} (1994) 886.
 \bibitem{GBW96} M.~Greven, R.~J.~Birgeneau, U.-J.~Wiese, Monte Carlo study of correlations in quantum spin ladders, Phys.\ Rev.\ Lett.\ \textbf{77} (1996) 1865--1868.
+\bibitem{dCP62} J.~des Cloizeaux, J.~J.~Pearson, Spin-wave spectrum of the antiferromagnetic linear chain, Phys.\ Rev.\ \textbf{128} (1962) 2131--2135.
+\bibitem{DR96} E.~Dagotto, T.~M.~Rice, Surprises on the way from one- to two-dimensional quantum magnets: the ladder materials, Science \textbf{271} (1996) 618--623.
+\bibitem{Tas26} H.~Tasaki, On the uniqueness of translation-invariant ground states of the $S=1$ Heisenberg and $J$--$D$ antiferromagnetic chains, arXiv:2610.34330v2 (2026).
 \bibitem{HK06} M.~B.~Hastings, T.~Koma, Spectral gap and exponential decay of correlations, Commun.\ Math.\ Phys.\ \textbf{265} (2006) 781--804.
 \bibitem{Hastings07} M.~B.~Hastings, An area law for one-dimensional quantum systems, J.\ Stat.\ Mech.\ (2007) P08024.
 \bibitem{LVV15} Z.~Landau, U.~Vazirani, T.~Vidick, A polynomial time algorithm for the ground state of one-dimensional gapped local Hamiltonians, Nature Phys.\ \textbf{11} (2015) 566--569.
 \bibitem{ALVV17} I.~Arad, Z.~Landau, U.~Vazirani, T.~Vidick, Rigorous RG algorithms and area laws for low energy eigenstates in 1D, Commun.\ Math.\ Phys.\ \textbf{356} (2017) 65--105.
+\bibitem{Yar06} D.~A.~Yarotsky, Ground states in relatively bounded quantum perturbations of classical lattice systems, Commun.\ Math.\ Phys.\ \textbf{261} (2006) 799--819, doi:10.1007/s00220-005-1456-9.
+\bibitem{Og20} Y.~Ogata, A $\mathbb Z_2$-index of symmetry protected topological phases with time reversal symmetry for quantum spin chains, Commun.\ Math.\ Phys.\ (2020), doi:10.1007/s00220-019-03521-5.
+\bibitem{BMNS12} S.~Bachmann, S.~Michalakis, B.~Nachtergaele, R.~Sims, Automorphic equivalence within gapped phases of quantum lattice systems, Commun.\ Math.\ Phys.\ \textbf{309} (2012) 835--871.
+\bibitem{NSY19} B.~Nachtergaele, R.~Sims, A.~Young, Quasi-locality bounds for quantum lattice systems. Part I. Lieb--Robinson bounds, quasi-local maps, and spectral flow automorphisms, J.\ Math.\ Phys.\ \textbf{60} (2019) 061101.
+\bibitem{NSY22} B.~Nachtergaele, R.~Sims, A.~Young, Quasi-locality bounds for quantum lattice systems. Part II. Perturbations of frustration-free spin models with gapped ground states, Ann.\ Henri Poincar\'e \textbf{23} (2022) 393--511.
 \end{thebibliography}
 \end{document}

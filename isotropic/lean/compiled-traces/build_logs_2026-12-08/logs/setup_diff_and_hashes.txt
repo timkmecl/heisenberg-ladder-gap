@@ -1,0 +1,28 @@
+diff --git a/lakefile.toml b/lakefile.toml
+index e5fd33f..133353d 100644
+--- a/lakefile.toml
++++ b/lakefile.toml
+@@ -59,3 +59,21 @@ name = "leaderboard_audit"
+ srcDir = "code/leaderboard"
+ root = "Leaderboard.Audit.Main"
+ supportInterpreter = true
++
++[[require]]
++name = "packed_eval"
++path = "/home/timkm/lean-stage3/packedeval"
++
++[[lean_lib]]
++name = "LadderStage3"
++srcDir = "code/lean"
++globs = ["LadderStage3.+"]
++
++[[require]]
++name = "ladder_eval"
++path = "/home/timkm/lean-compiled/eval"
++
++[[lean_lib]]
++name = "LadderCompiled"
++srcDir = "code/lean"
++roots = ["LadderCompiled", "LadderCompiledRun"]
+dfe5dd541feb8ccb79ed4ca2a37f7e8237fb3368d3df7347773f3edadb88e626  lean-stage3/packedeval/PackedEval.lean
+9e80481eb45ec71638436337612159fc3f13704556d6bb32a83560d04c4f6b7a  lean-compiled/eval/LadderEval.lean
