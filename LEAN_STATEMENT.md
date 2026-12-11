@@ -327,7 +327,7 @@ What `LadderTable` says, unpacked:
 
 ## 4. How to confirm the proof is valid (no trust in me needed)
 
-Build CertifiedGaps with the patch applied, as in [README.md](README.md#formal-proof-and-second-implementation-certifiedgaps); after the merge, Lu's repository alone suffices:
+Build CertifiedGaps with the patch applied, as in [isotropic/README.md](isotropic/README.md#formal-proof-and-second-implementation-certifiedgaps); after the merge, Lu's repository alone suffices:
 ```
 git clone https://github.com/LionSR/CertifiedGaps && cd CertifiedGaps
 git checkout 52ddcdc

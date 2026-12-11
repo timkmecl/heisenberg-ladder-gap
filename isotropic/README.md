@@ -3,7 +3,7 @@
 > For every even number of rungs L ≥ 32, the ground state of H_L(1) is unique and
 > γ_L > log(17.15473)/(99/5) > 0.1435.
 
-This was published first, as Zenodo v1.0 ([doi:10.5281/zenodo.24870932](https://doi.org/10.5281/zenodo.24870932)), with
+This was published first, as Zenodo version 0.1.0 ([doi:10.5281/zenodo.24870933](https://doi.org/10.5281/zenodo.24870933)), with
 the paper now archived in [`../paper/v1/`](../paper/v1/). It is also contributed to Lu's CertifiedGaps as pull request
 [LionSR/CertifiedGaps#134](https://github.com/LionSR/CertifiedGaps/pull/134).
 

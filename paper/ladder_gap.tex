@@ -52,8 +52,8 @@ twisted Hamiltonians on rings of $4$, $6$ and $8$ rungs and the energy of a $64$
 turn them into purity seeds at length~$32$ by polynomial filters and capped-mass bounds; $49$ coupling intervals cover
 $J_\perp\ge1$; the deduction of this uniform bound from its grid traces and trial energies is also formally verified in
 Lean~4. The analytic part is self-contained up to standard linear algebra and functional analysis and, for the
-phase statement, the spectral-flow theory of Nachtergaele, Sims and Young. The computations at $J_\perp=1$ are
-reproduced by two independent implementations, and every inequality of the interval certificates is re-verified by an
+phase statement, the spectral-flow theory of Nachtergaele, Sims and Young. The computations, at $J_\perp=1$ and on all
+grid couplings, are reproduced by two independent implementations, and every inequality of the interval certificates is re-verified by an
 independent checker. The method adapts the spin-one argument of an OpenAI preprint and the rational doubling chain of
 Lu.
 \end{abstract}
@@ -934,7 +934,9 @@ compiler. The full build takes about six hours on a laptop (largest evaluation 3
 \paragraph{The ray in Lean~4.} The library \texttt{LadderRay} (\texttt{ray/lean}) proves \texttt{ray\_gap}: from the $531$ grid enclosures
 $\ell\le\log\Tr e^{-bH_n(g;x)}\le h$ and, for each of the $49$ intervals, a vector on $64$ rungs with Rayleigh bounds for
 $H^{\rm leg}$ and $H^{\rm rung}$ separately, every $J_\perp\ge1$ and even $L\ge32$ have a nondegenerate ground state and
-$\gamma_L>0.1134$, and $\gamma_L>0.054\,J_\perp$ for $J_\perp\ge3$. Its axioms are the standard three. It proves the
+$\gamma_L>0.1134$, and $\gamma_L>0.054\,J_\perp$ for $J_\perp\ge3$. (The bound $0.054\,J_\perp$ on $[1,3]$ in
+Theorem~\ref{thm:ray-intro} follows from the per-interval bounds of Section~\ref{sec:ray-cert}, which \texttt{ray\_gap} does not
+state.) Its axioms are the standard three. It proves the
 log-convexity of Lemma~\ref{lem:logconvex} (Peierls' inequality in the eigenbasis of $H(x)$ and the convexity of
 log-sum-exp), the interval table of Corollary~\ref{cor:interval-table} with rational bounds on $\exp$ (Taylor polynomials
 with Mathlib's remainder bound), the seeds with the affine shift $a(x)$, the trial eigenvalue from the two Rayleigh

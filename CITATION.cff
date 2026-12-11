@@ -6,9 +6,9 @@ authors:
     given-names: Tim
     email: tim.kmecl.tk@gmail.com
     orcid: "https://orcid.org/0009-0002-9283-3984"
-version: 2.0.0
+version: 2.0.1
 doi: 10.5281/zenodo.24870932
-date-released: 2026-12-10   # v2.0.0 (set the new version DOI after the Zenodo release if wanted)
+date-released: 2026-12-11
 license: MIT
 repository-code: "https://github.com/timkmecl/heisenberg-ladder-gap"
 keywords:
@@ -20,8 +20,8 @@ keywords:
   - quantum phases
 abstract: >-
   For the periodic two-leg spin-1/2 Heisenberg ladder with rung coupling J (leg coupling 1), every
-  even ring of L >= 32 rungs has a unique ground state and spectral gap > 0.1435 at J = 1, > 0.1134
-  for every J >= 1, and > 0.054 J for J >= 3; the isotropic ladder is in the rung-singlet (trivial)
+  even ring of L >= 32 rungs has a unique ground state and spectral gap > 0.1435 at J = 1 and
+  > max(0.1134, 0.054 J) for every J >= 1; the isotropic ladder is in the rung-singlet (trivial)
   gapped phase. Computer-assisted proof: rigorous enclosures of twisted partition functions on 4, 6
   and 8 rungs and of trial-state energies (two independent implementations), log-convexity in the
   coupling, and Lean 4 formalizations of the deduction from these finite inputs (at J = 1 also of

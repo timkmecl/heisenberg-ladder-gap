@@ -16,13 +16,15 @@ we prove:
 > **Theorem 1.2 (all J⊥ ≥ 1).** For every J⊥ ≥ 1 and every even L ≥ 32, the ground state is unique and
 > γ_L > max(0.1134, 0.054 J⊥). Equivalently, H_rung + ε H_leg has a gap above 0.054 for every ε ∈ [0, 1].
 >
-> **Corollary 1.3.** The isotropic ladder is in the same gapped phase as decoupled rung singlets (trivial phase),
-> connected to the rung-singlet product state by a symmetric quasi-local automorphism.
+> **Corollary 1.3.** The isotropic ladder is in the same gapped phase as decoupled rung singlets (trivial phase), in
+> the sense of automorphic equivalence: the limit of its ring ground states is the image of the rung-singlet product
+> state under a symmetric quasi-local automorphism.
 
 The numerical value of the gap at J⊥ = 1 is 0.502(5) (Greven, Birgeneau and Wiese, PRL 77, 1865, 1996). Before this
 work, uniform gap certificates for this ladder existed only at five isolated couplings J⊥ ≥ 2.488.
 
-The paper is [`paper/ladder_gap.pdf`](paper/ladder_gap.pdf). The first version (J⊥ = 1 only, Zenodo v1.0) is in
+The paper is [`paper/ladder_gap.pdf`](paper/ladder_gap.pdf). The first version (J⊥ = 1 only, Zenodo version 0.1.0,
+[doi:10.5281/zenodo.24870933](https://doi.org/10.5281/zenodo.24870933)) is in
 [`paper/v1/`](paper/v1/).
 
 ## How the proof works
@@ -46,7 +48,7 @@ The proof is computer-assisted and has three layers:
 ## Repository layout
 
 ```
-paper/               ladder_gap.tex (+ ray_section.tex), ladder_gap.pdf;  v1/: the J⊥ = 1 paper of Zenodo v1.0
+paper/               ladder_gap.tex (+ ray_section.tex), ladder_gap.pdf;  v1/: the J⊥ = 1 paper of Zenodo 0.1.0
 isotropic/           Theorem 1.1 (J⊥ = 1)                                       → isotropic/README.md
   python/  data/       first implementation (Python + Arb) and its data
   certifiedgaps/       second implementation (Julia) and Lean proof, as a contribution to CertifiedGaps (PR #134)
@@ -67,7 +69,7 @@ LEAN_STATEMENT.md    the Lean theorems and the definitions their statements use,
 |---|---|---|
 | Thm 1.1, `gap_of_inputs` (CertifiedGaps) | the deduction from 9 traces + 1 trial energy | the 10 inputs (two implementations agree) |
 | Thm 1.1, `ladder_gap` (`isotropic/lean`) | everything; no hypotheses | 10 compiled evaluations (`native_decide`), i.e. the Lean compiler |
-| Thm 1.2, `ray_gap` (`ray/lean`) | the deduction from 531 grid enclosures + 49 trial bounds | the inputs (Julia pipeline; reproduced by the Python second implementation, see below) |
+| Thm 1.2, `ray_gap` (`ray/lean`) | the deduction from 531 grid enclosures + 49 trial bounds (stated as γ_L > 0.1134, and > 0.054 J⊥ for J⊥ ≥ 3; the 0.054 J⊥ on [1, 3] comes from the per-interval bounds) | the inputs (Julia pipeline; reproduced by the Python second implementation, see below) |
 | Cor 1.3 | — | the paper's proof, using published spectral-flow theorems |
 
 **Status of the ray's second implementation:** complete. All 531 grid enclosures lie inside the certificate's
